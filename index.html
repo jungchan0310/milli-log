@@ -1,0 +1,3175 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#040814">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>밀리-로그 (Milli-Log) v1.0 | 별빛 행군에서 여명의 아침까지</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        serif: ['"Noto Serif KR"', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #02050c;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.22);
+            border-radius: 9999px;
+        }
+        .glass-card {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(251, 191, 36, 0.2);
+        }
+        .glass-card-indigo {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(129, 140, 248, 0.25);
+        }
+        .checkbox-pop {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .checkbox-pop:active {
+            transform: scale(0.84);
+        }
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: rgba(15, 23, 42, 0.95);
+            height: 6px;
+            border-radius: 999px;
+            border: 1px solid rgba(251, 191, 36, 0.3);
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #F6E08D;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(246, 224, 141, 0.85);
+        }
+        .tab-fade {
+            animation: fadeSlide 0.22s ease-out;
+        }
+        @keyframes fadeSlide {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex justify-center selection:bg-amber-400/30 selection:text-amber-100">
+
+    <!-- Mobile-First App Shell -->
+    <div id="app-shell" class="w-full max-w-md min-h-screen bg-[#040814] border-x border-slate-800/70 flex flex-col relative shadow-2xl overflow-hidden">
+
+        <!-- Floating Toast Alert -->
+        <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2 w-[90%] max-w-[390px]">
+            <div class="bg-[#0B152C]/95 backdrop-blur-md border border-amber-300/45 text-amber-50 px-4 py-2.5 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs font-medium">
+                <span id="toast-icon" class="text-base">✨</span>
+                <span id="toast-msg">알림 메시지</span>
+            </div>
+        </div>
+
+        <!-- =========================================================
+             TOP HERO: ILLUSTRATED NIGHT-TO-DAWN SKY & MOUNTAIN CANVAS
+             ========================================================= -->
+        <section id="sky-hero" class="relative w-full h-[330px] shrink-0 select-none overflow-hidden border-b border-amber-300/20">
+            <canvas id="sky-canvas" class="w-full h-full block"></canvas>
+
+            <!-- Top Floating Header Overlay -->
+            <header class="absolute top-0 inset-x-0 z-20 px-4 pt-3.5 pb-2 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-[#040814]/75 backdrop-blur-md border border-amber-300/40 flex items-center justify-center shadow-lg">
+                        <span class="text-sm text-[#F6E08D]">✦</span>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <h1 class="text-sm font-bold tracking-tight text-white font-serif drop-shadow">밀리-로그</h1>
+                            <span id="hero-dday-pill" class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#040814]/80 text-[#F6E08D] border border-amber-300/40 backdrop-blur-sm">
+                                D-315
+                            </span>
+                        </div>
+                        <p id="sky-phase-label" class="text-[10px] font-medium text-blue-100/95 drop-shadow mt-0.5">
+                            별빛 행군의 밤 · 은하수 관측 중
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Floating Sky Controls -->
+                <div class="flex items-center gap-1.5">
+                    <button onclick="triggerTimelapse()" class="px-2.5 py-1.5 rounded-xl bg-[#040814]/75 hover:bg-[#0B152C]/90 backdrop-blur-md border border-white/15 text-[10px] font-bold text-blue-100 flex items-center gap-1 transition active:scale-95" title="밤에서 현재 복무율까지 타임랩스 다시 재생">
+                        <span>↻</span> 타임랩스
+                    </button>
+                    <button id="night-toggle-btn" onclick="toggleNightVision()" class="p-1.5 rounded-xl bg-[#040814]/75 hover:bg-[#0B152C]/90 backdrop-blur-md border border-white/15 text-xs text-amber-200 transition active:scale-95" title="밤하늘 투시 모드 전환">
+                        🌙
+                    </button>
+                </div>
+            </header>
+
+            <!-- Dual Rate Overlay Pills on Sky Canvas -->
+            <div class="absolute top-14 inset-x-4 z-20 flex items-center justify-between pointer-events-none">
+                <div class="px-2.5 py-1 rounded-xl bg-[#040814]/65 backdrop-blur-md border border-amber-300/25 flex items-center gap-1.5">
+                    <span class="text-[10px] text-slate-300">복무율</span>
+                    <span id="hero-service-rate" class="text-xs font-extrabold text-[#F6E08D]">42.0%</span>
+                </div>
+                <div class="px-2.5 py-1 rounded-xl bg-[#040814]/65 backdrop-blur-md border border-emerald-300/30 flex items-center gap-1.5">
+                    <span class="text-[10px] text-slate-300">목표 달성률</span>
+                    <span id="hero-growth-rate" class="text-xs font-extrabold text-emerald-300">76.5%</span>
+                </div>
+            </div>
+
+            <!-- 4 Constellation Status Pills at Horizon -->
+            <!-- 5 Constellation Status Pills at Horizon (Clickable) -->
+            <div class="absolute bottom-2 inset-x-2.5 z-20 flex flex-wrap justify-center gap-1">
+                <button type="button" onclick="jumpToTheme('fitness')" class="px-1.5 py-0.5 rounded-full bg-[#040814]/80 hover:bg-[#162952] backdrop-blur-md border border-amber-300/30 text-[9px] font-semibold text-amber-100 transition active:scale-95">
+                    💪 아령 <span id="legend-fitness" class="font-extrabold text-[#F6E08D]">5/6</span>
+                </button>
+                <button type="button" onclick="jumpToTheme('cert')" class="px-1.5 py-0.5 rounded-full bg-[#040814]/80 hover:bg-[#162952] backdrop-blur-md border border-sky-300/30 text-[9px] font-semibold text-sky-100 transition active:scale-95">
+                    🎓 학사모 <span id="legend-cert" class="font-extrabold text-sky-300">6/7</span>
+                </button>
+                <button type="button" onclick="jumpToTheme('reading')" class="px-1.5 py-0.5 rounded-full bg-[#040814]/80 hover:bg-[#162952] backdrop-blur-md border border-indigo-300/30 text-[9px] font-semibold text-indigo-100 transition active:scale-95">
+                    📚 펼친 책 <span id="legend-reading" class="font-extrabold text-indigo-300">4/6</span>
+                </button>
+                <button type="button" onclick="jumpToTheme('finance')" class="px-1.5 py-0.5 rounded-full bg-[#040814]/80 hover:bg-[#162952] backdrop-blur-md border border-emerald-300/30 text-[9px] font-semibold text-emerald-100 transition active:scale-95">
+                    💰 다이아 <span id="legend-finance" class="font-extrabold text-emerald-300">4/6</span>
+                </button>
+                <button type="button" onclick="jumpToTheme('dischargePrep')" class="px-1.5 py-0.5 rounded-full bg-[#040814]/80 hover:bg-[#162952] backdrop-blur-md border border-rose-300/30 text-[9px] font-semibold text-rose-100 transition active:scale-95">
+                    🚀 비행기 <span id="legend-dischargePrep" class="font-extrabold text-rose-300">3/6</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- =========================================================
+             MAIN WORKSPACE (4 TABS)
+             ========================================================= -->
+        <main class="flex-1 overflow-y-auto px-4 pt-3.5 pb-24 space-y-3.5 bg-gradient-to-b from-[#070E1F] via-[#050A18] to-[#040814]">
+
+            <!-- =====================================================
+                 TAB 1: 오늘의 정비 (Today / Dashboard)
+                 ===================================================== -->
+            <div id="tab-today" class="tab-fade space-y-3.5">
+
+                <!-- Cumulative Stats Strip -->
+                <div class="glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between shadow-lg">
+                    <div class="flex flex-col">
+                        <span class="text-[10px] text-slate-400">누적 개인정비</span>
+                        <span class="text-sm font-extrabold text-sky-200"><span id="stat-total-hours">162.5</span><span class="text-[10px] font-normal text-slate-400 ml-0.5">시간</span></span>
+                    </div>
+                    <div class="h-6 w-[1px] bg-slate-700/70"></div>
+                    <div class="flex flex-col items-center">
+                        <span class="text-[10px] text-slate-400">오늘 호숫가 별꽃</span>
+                        <span class="text-sm font-extrabold text-[#F6E08D]"><span id="star-flower-status">1/3</span> <span class="text-xs">개화 ✨</span></span>
+                    </div>
+                    <div class="h-6 w-[1px] bg-slate-700/70"></div>
+                    <div class="flex flex-col items-end">
+                        <span class="text-[10px] text-slate-400">별빛 기록 일수</span>
+                        <span class="text-sm font-extrabold text-emerald-300"><span id="stat-active-days">14</span><span class="text-[10px] font-normal text-slate-400 ml-0.5">일</span></span>
+                    </div>
+                </div>
+
+                <!-- Daily Time-Block Planner Card -->
+                <section class="glass-card rounded-2xl p-4 space-y-3.5 shadow-xl">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-white font-serif flex items-center gap-1.5">
+                            <span>⏱️</span> 오늘의 개인정비 타임블록
+                        </h2>
+                        <span id="today-date-badge" class="text-[10px] font-semibold text-slate-300 bg-[#040814]/80 border border-slate-700/80 px-2 py-0.5 rounded-full">
+                            오늘
+                        </span>
+                    </div>
+
+                    <!-- Time & Condition Selectors -->
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[10px] font-semibold text-slate-400">가용 개인정비 시간</label>
+                                <span id="avail-day-type-badge" class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-400/15 text-[#F6E08D]">주중 기본</span>
+                            </div>
+                            <select id="avail-time" onchange="onTodayAvailTimeChange(this.value)" class="w-full bg-[#040814]/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-300">
+                                <option value="1">1시간 (피곤한 날)</option>
+                                <option value="1.5">1시간 30분</option>
+                                <option value="2" selected>2시간 (일반 일과 후)</option>
+                                <option value="2.5">2시간 30분</option>
+                                <option value="3">3시간 (연등 포함)</option>
+                                <option value="3.5">3시간 30분</option>
+                                <option value="4">4시간 (주말 기본)</option>
+                                <option value="5">5시간 (주말 집중)</option>
+                                <option value="6">6시간 (주말 풀타임)</option>
+                                <option value="7">7시간</option>
+                                <option value="8">8시간</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-semibold text-slate-400 mb-1">오늘 컨디션</label>
+                            <div class="grid grid-cols-3 gap-1 bg-[#040814]/90 p-1 rounded-xl border border-slate-700/80">
+                                <button type="button" onclick="setCondition('상')" data-cond="상" class="cond-btn py-1 rounded-lg text-xs font-bold transition text-slate-400">상</button>
+                                <button type="button" onclick="setCondition('중')" data-cond="중" class="cond-btn py-1 rounded-lg text-xs font-bold transition bg-[#F6E08D] text-slate-950">중</button>
+                                <button type="button" onclick="setCondition('하')" data-cond="하" class="cond-btn py-1 rounded-lg text-xs font-bold transition text-slate-400">하</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Selectable Active Theme Pills for Routine Generator -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-[10px] font-semibold text-slate-400">루틴 배분 테마 선택 (터치하여 활성/해제)</label>
+                            <span class="text-[10px] text-amber-200/80">5대 별자리 연동</span>
+                        </div>
+                        <div id="today-theme-pills" class="flex flex-wrap gap-1.5">
+                            <!-- Rendered by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Smart Routine Generator Button -->
+                    <button onclick="generateSmartRoutine()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#F6E08D] via-amber-300 to-yellow-200 hover:brightness-105 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-400/15 flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
+                        <span>✨</span> 컨디션·시간 맞춤 스마트 루틴 자동 배분
+                    </button>
+
+                    <!-- Interactive Timeblock Checklist -->
+                    <div id="timeblock-list" class="space-y-2 pt-0.5">
+                        <!-- Rendered by JS -->
+                    </div>
+
+                    <!-- Custom Timeblock Input with Real-Time Military Security Filter -->
+                    <div class="pt-2.5 border-t border-white/10 space-y-2">
+                        <div class="flex gap-1.5">
+                            <select id="new-task-theme" class="bg-[#040814]/90 border border-slate-700/80 rounded-xl px-2 py-2 text-xs text-slate-200 focus:outline-none">
+                                <option value="fitness">💪 체력</option>
+                                <option value="reading">📚 독서</option>
+                                <option value="cert">🎓 자격증</option>
+                                <option value="finance">💰 재테크</option>
+                                <option value="dischargePrep">🚀 전역준비</option>
+                            </select>
+                            <input type="text" id="new-task-input" placeholder="개인정비 할 일 직접 추가..." class="flex-1 min-w-0 bg-[#040814]/90 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-300">
+                            <select id="new-task-mins" class="bg-[#040814]/90 border border-slate-700/80 rounded-xl px-1.5 py-2 text-[11px] text-amber-200 focus:outline-none">
+                                <option value="30">30분</option>
+                                <option value="45" selected>45분</option>
+                                <option value="60">60분</option>
+                            </select>
+                            <button onclick="addCustomTask()" class="px-3 py-2 rounded-xl bg-[#162952] hover:bg-[#1D3557] text-[#F6E08D] font-bold text-xs border border-amber-300/30 transition shrink-0">
+                                추가
+                            </button>
+                        </div>
+                        <div id="task-security-warning" class="hidden p-2.5 rounded-xl bg-amber-950/95 border border-amber-400/70 text-amber-100 text-[11px] leading-relaxed flex items-start gap-2">
+                            <span>🛡️</span>
+                            <div>
+                                <p class="font-bold text-amber-300">군사 보안 키워드 감지 · 입력 차단</p>
+                                <p>보안상 민감한 단어(<span id="task-detected-word" class="underline font-bold text-white"></span>)가 감지되었습니다. 부대·훈련·근무 관련 용어 대신 개인 자기계발 표현을 사용해 주세요.</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 1-Minute Star Log & AI Weekly Assistant Feedback -->
+                <section class="glass-card rounded-2xl p-4 space-y-3 shadow-xl">
+                    <div class="flex items-center justify-between">
+                        <h2 class="text-sm font-bold text-[#F6E08D] flex items-center gap-1.5 font-serif">
+                            <span>🕯️</span> 1분 별빛 기록지 & AI 주간 비서
+                        </h2>
+                        <span class="text-[10px] text-slate-400">소등 전 오늘의 성찰</span>
+                    </div>
+
+                    <div class="space-y-2">
+                        <textarea id="reflection-input" rows="2" placeholder="오늘 개인정비 시간에 이룬 작은 성취나 내일의 다짐을 한 줄로 남겨보세요..." class="w-full bg-[#040814]/90 border border-amber-300/25 rounded-xl p-3 text-xs font-serif text-amber-50 placeholder-slate-500 focus:outline-none focus:border-amber-300 resize-none leading-relaxed"></textarea>
+                        
+                        <div id="log-security-warning" class="hidden p-2.5 rounded-xl bg-amber-950/95 border border-amber-400/70 text-amber-100 text-[11px] leading-relaxed flex items-start gap-2">
+                            <span>🛡️</span>
+                            <div>
+                                <p class="font-bold text-amber-300">군사 보안 키워드 감지 · 저장 차단</p>
+                                <p>민감한 단어(<span id="log-detected-word" class="underline font-bold text-white"></span>)를 제거하고 순수 개인 회고만 기록해 주세요.</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="saveReflectionLog()" class="py-2 px-3 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-[#F6E08D] font-bold text-xs transition">
+                                ✍️ 오늘 한 줄 새기기
+                            </button>
+                            <button onclick="generateAiWeeklyReview()" class="py-2 px-3 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-bold text-xs transition">
+                                🤖 AI 비서 주간 피드백
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- AI Weekly Feedback Report Box -->
+                    <div id="ai-weekly-report-box" class="hidden p-3.5 rounded-xl bg-gradient-to-br from-[#162952]/90 to-[#0B152C]/95 border border-indigo-400/40 space-y-2 shadow-inner">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-extrabold text-indigo-200 flex items-center gap-1">
+                                <span>🤖</span> 밀리-로그 AI 성장 분석 리포트
+                            </span>
+                            <button onclick="document.getElementById('ai-weekly-report-box').classList.add('hidden')" class="text-[10px] text-slate-400 hover:text-white">닫기</button>
+                        </div>
+                        <p id="ai-weekly-report-text" class="text-xs text-slate-100 leading-relaxed font-sans"></p>
+                    </div>
+
+                    <!-- Recent Saved Logs -->
+                    <div id="reflection-list" class="space-y-2 pt-1 max-h-48 overflow-y-auto">
+                        <!-- Rendered by JS -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- =====================================================
+                 TAB 2: 테마별 기록 (Deep Theme Tracking - 5 Themes)
+                 ===================================================== -->
+            <div id="tab-themes" class="hidden tab-fade space-y-3.5">
+                <div class="px-1 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-base font-bold text-white font-serif">5대 테마 상세 기록 & 별자리</h2>
+                        <p class="text-[11px] text-slate-400 mt-0.5">수치를 기록할 때마다 상단 밤하늘 5대 별자리가 점등됩니다.</p>
+                    </div>
+                </div>
+
+                <!-- 1. 체력 단련 (헤라클레스 자리) -->
+                <section id="card-theme-fitness" class="glass-card rounded-2xl p-4 space-y-3.5 shadow-xl">
+                    <!-- Rendered dynamically by renderThemesTab() -->
+                </section>
+
+                <!-- 2. 독서 & 교양 (지혜의 올빼미 자리) -->
+                <section id="card-theme-reading" class="glass-card rounded-2xl p-4 space-y-3.5 shadow-xl">
+                    <!-- Rendered dynamically by renderThemesTab() -->
+                </section>
+
+                <!-- 3. 자격증 & 어학 (북극성 자리) -->
+                <section id="card-theme-cert" class="glass-card rounded-2xl p-4 space-y-3.5 shadow-xl">
+                    <!-- Rendered dynamically by renderThemesTab() -->
+                </section>
+
+                <!-- 4. 재테크 & 자산 형성 (황금 나침반 자리) -->
+                <section id="card-theme-finance" class="glass-card rounded-2xl p-4 space-y-3.5 shadow-xl">
+                    <!-- Rendered dynamically by renderThemesTab() -->
+                </section>
+
+                <!-- 5. 전역 준비 · 개인 목표 (여명의 불사조 자리) -->
+                <section id="card-theme-dischargePrep" class="glass-card rounded-2xl p-4 space-y-3.5 shadow-xl">
+                    <!-- Rendered dynamically by renderThemesTab() -->
+                </section>
+            </div>
+
+            <!-- =====================================================
+                 TAB 3: 별빛 달력 & 일정 (Starlight Calendar & D-Day)
+                 ===================================================== -->
+            <div id="tab-calendar" class="hidden tab-fade space-y-3.5">
+
+                <!-- Monthly Starlight Grass Calendar -->
+                <section class="glass-card rounded-2xl p-4 space-y-3 shadow-xl">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-bold text-white font-serif flex items-center gap-1.5">
+                                <span>🌌</span> 별빛 달력 (월간 성취 잔디)
+                            </h2>
+                            <p class="text-[10px] text-slate-400 mt-0.5">날짜를 터치하면 그날의 완료 루틴과 별빛 기록을 볼 수 있습니다.</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-[#040814]/80 px-2 py-1 rounded-xl border border-slate-700/80">
+                            <button onclick="changeCalendarMonth(-1)" class="text-xs text-slate-300 hover:text-amber-300 px-1">◀</button>
+                            <span id="cal-month-label" class="text-xs font-extrabold text-[#F6E08D] min-w-[68px] text-center">2026.11</span>
+                            <button onclick="changeCalendarMonth(1)" class="text-xs text-slate-300 hover:text-amber-300 px-1">▶</button>
+                        </div>
+                    </div>
+
+                    <!-- Star Legend -->
+                    <div class="flex items-center justify-end gap-2 text-[10px] text-slate-400">
+                        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-800 inline-block"></span>휴식</span>
+                        <span class="flex items-center gap-1"><span class="text-amber-200">✦</span>1개</span>
+                        <span class="flex items-center gap-1"><span class="text-amber-300">✦✦</span>2개</span>
+                        <span class="flex items-center gap-1"><span class="text-[#F6E08D] drop-shadow">★</span>3개+</span>
+                    </div>
+
+                    <!-- Weekday Header -->
+                    <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 pt-1">
+                        <span class="text-rose-400">일</span>
+                        <span>월</span>
+                        <span>화</span>
+                        <span>수</span>
+                        <span>목</span>
+                        <span>금</span>
+                        <span class="text-sky-400">토</span>
+                    </div>
+
+                    <!-- Calendar Grid -->
+                    <div id="calendar-grid" class="grid grid-cols-7 gap-1.5">
+                        <!-- Rendered by JS -->
+                    </div>
+
+                    <!-- Selected Date Detail Drawer -->
+                    <div id="calendar-day-detail" class="p-3.5 rounded-xl bg-[#040814]/90 border border-amber-300/25 space-y-2">
+                        <!-- Rendered by JS -->
+                    </div>
+                </section>
+
+                <!-- Personal Milestones & Leave D-Day Manager -->
+                <section class="glass-card rounded-2xl p-4 space-y-3 shadow-xl">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-bold text-white font-serif flex items-center gap-1.5">
+                                <span>✈️</span> 휴가 & 개인 일정 버킷리스트
+                            </h2>
+                            <p class="text-[10px] text-slate-400 mt-0.5">부대 훈련 제외 · 정기휴가, 외출/외박, 시험일 관리</p>
+                        </div>
+                        <button onclick="openAddDdayModal()" class="px-2.5 py-1.5 rounded-xl bg-amber-400/15 border border-amber-300/35 text-[#F6E08D] text-[11px] font-bold hover:bg-amber-400/25 transition">
+                            + 일정 추가
+                        </button>
+                    </div>
+
+                    <div id="dday-list" class="space-y-2.5">
+                        <!-- Rendered by JS -->
+                    </div>
+                </section>
+            </div>
+
+            <!-- =====================================================
+                 TAB 4: 설정 & 백업 (Settings, Sky Preview & JSON Backup)
+                 ===================================================== -->
+            <div id="tab-settings" class="hidden tab-fade space-y-3.5">
+
+                <!-- Enlistment & Discharge Date + Sky Preview Slider -->
+                <section class="glass-card rounded-2xl p-4 space-y-3.5 shadow-xl">
+                    <h2 class="text-sm font-bold text-white font-serif flex items-center gap-1.5">
+                        <span>🌅</span> 복무일 설정 & 하늘 여명 시뮬레이터
+                    </h2>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">입대일</label>
+                            <input type="date" id="setting-enlistment" class="w-full bg-[#040814] border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white focus:border-amber-300 focus:outline-none" onchange="onDateInputChange()">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-400 mb-1">전역일</label>
+                            <input type="date" id="setting-discharge" class="w-full bg-[#040814] border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white focus:border-amber-300 focus:outline-none" onchange="onDateInputChange()">
+                        </div>
+                    </div>
+
+                    <!-- Interactive Sky Preview Slider (0% ~ 100%) -->
+                    <div class="p-3.5 rounded-xl bg-[#040814]/90 border border-amber-300/30 space-y-2">
+                        <div class="flex justify-between items-center">
+                            <label class="text-xs font-bold text-[#F6E08D]">복무율 미리보기 슬라이더 (0% ~ 100%)</label>
+                            <span id="slider-rate-label" class="text-xs font-extrabold text-slate-950 bg-[#F6E08D] px-2 py-0.5 rounded">42%</span>
+                        </div>
+                        <input type="range" id="preview-rate-slider" min="0" max="100" value="42" class="w-full" oninput="onPreviewSliderChange(this.value)">
+                        <div class="flex justify-between text-[10px] text-slate-400">
+                            <span>0% 이병의 밤</span>
+                            <span>50% 보랏빛 여명</span>
+                            <span>100% 전역의 아침</span>
+                        </div>
+                        <button onclick="resetToActualDates()" class="w-full mt-1 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-bold transition">
+                            실제 입대·전역일 기준 복무율로 복원
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Weekday / Weekend Default Personal Maintenance Hours -->
+                <section class="glass-card rounded-2xl p-4 space-y-3 shadow-xl">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-bold text-white font-serif flex items-center gap-1.5">
+                                <span>⏰</span> 기본 개인정비 시간 설정
+                            </h2>
+                            <p class="text-[10px] text-slate-400 mt-0.5">오늘 요일(주중/주말)에 맞춰 가용 시간과 루틴 시작 시각이 자동 적용됩니다.</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="p-3 rounded-xl bg-[#040814]/85 border border-white/10 space-y-1.5">
+                            <label class="block text-[11px] font-bold text-sky-200">주중 (월~금)</label>
+                            <select id="setting-weekday-hours" onchange="saveDefaultMaintenance()" class="w-full bg-[#0B152C] border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:border-amber-300 focus:outline-none">
+                                <option value="1">1시간</option>
+                                <option value="1.5">1시간 30분</option>
+                                <option value="2">2시간</option>
+                                <option value="2.5">2시간 30분</option>
+                                <option value="3">3시간 (연등)</option>
+                                <option value="3.5">3시간 30분</option>
+                                <option value="4">4시간</option>
+                            </select>
+                            <span class="block text-[10px] text-slate-400">일과 후 18:00 기준</span>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#040814]/85 border border-amber-300/25 space-y-1.5">
+                            <label class="block text-[11px] font-bold text-[#F6E08D]">주말 (토·일)</label>
+                            <select id="setting-weekend-hours" onchange="saveDefaultMaintenance()" class="w-full bg-[#0B152C] border border-slate-700 rounded-xl px-2.5 py-2 text-xs font-bold text-white focus:border-amber-300 focus:outline-none">
+                                <option value="2">2시간</option>
+                                <option value="2.5">2시간 30분</option>
+                                <option value="3">3시간</option>
+                                <option value="3.5">3시간 30분</option>
+                                <option value="4">4시간</option>
+                                <option value="5">5시간</option>
+                                <option value="6">6시간</option>
+                                <option value="7">7시간</option>
+                                <option value="8">8시간</option>
+                            </select>
+                            <span class="block text-[10px] text-slate-400">오후 자유시간 13:00 기준</span>
+                        </div>
+                    </div>
+                    <p id="setting-maint-summary" class="text-[11px] text-amber-100/90 bg-[#0B152C]/75 border border-amber-300/20 rounded-xl px-3 py-2">
+                        오늘 적용 기준을 불러오는 중...
+                    </p>
+                </section>
+
+                <!-- Local-First Security Architecture Card -->
+                <section class="glass-card-indigo rounded-2xl p-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-emerald-300 flex items-center gap-1.5">
+                            <span>🛡️</span> 군사 보안 규정 준수 · Local-First 설계
+                        </span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-200 border border-emerald-400/30">
+                            외부 전송 0건
+                        </span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 leading-relaxed">
+                        모든 성장 기록은 외부 클라우드 서버 없이 사용자 기기 브라우저(<code class="text-amber-200">LocalStorage</code>)에만 암호화·격리 보관됩니다. 사단, 대대, 연대, 여단, 훈련, 유격, 혹한기, 근무, 당직, 작전, 위병소, 중대, 소대 등 군사 보안 용어 입력을 실시간 차단합니다.
+                    </p>
+                </section>
+
+                <!-- JSON Backup & Restore -->
+                <section class="glass-card rounded-2xl p-4 space-y-3 shadow-xl">
+                    <div>
+                        <h2 class="text-sm font-bold text-white font-serif flex items-center gap-1.5">
+                            <span>💾</span> 데이터 백업 및 복원 (JSON)
+                        </h2>
+                        <p class="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                            브라우저 캐시 삭제나 기기 변경 시에도 군 생활 기록이 유실되지 않도록 주기적으로 JSON 백업 파일을 저장해 두세요.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="exportBackupJson()" class="py-2.5 px-3 rounded-xl bg-[#F6E08D] hover:bg-amber-200 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-1.5 transition">
+                            <span>⬇️</span> 백업 내보내기 (.json)
+                        </button>
+                        <label class="py-2.5 px-3 rounded-xl bg-[#162952] hover:bg-[#1D3557] text-amber-100 border border-amber-300/30 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition">
+                            <span>⬆️</span> 백업 불러오기
+                            <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" onchange="importBackupJson(event)">
+                        </label>
+                    </div>
+
+                    <div class="pt-2 border-t border-white/10">
+                        <button onclick="openResetConfirmModal()" class="w-full py-2 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-rose-300 text-[11px] font-bold transition">
+                            초기 샘플 데이터로 전체 초기화
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+        </main>
+
+        <!-- =========================================================
+             BOTTOM NAVIGATION (4 TABS)
+             ========================================================= -->
+        <nav class="sticky bottom-0 z-30 bg-[#040814]/95 backdrop-blur-md border-t border-amber-300/20 px-2 py-2 grid grid-cols-4 gap-1">
+            <button onclick="switchTab('today')" id="nav-today" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[#F6E08D] bg-amber-400/15 transition">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                </svg>
+                <span class="text-[10px] font-bold">오늘의 정비</span>
+            </button>
+            <button onclick="switchTab('themes')" id="nav-themes" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
+                </svg>
+                <span class="text-[10px] font-bold">테마별 기록</span>
+            </button>
+            <button onclick="switchTab('calendar')" id="nav-calendar" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+                <span class="text-[10px] font-bold">별빛 달력·일정</span>
+            </button>
+            <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition">
+                <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span class="text-[10px] font-bold">설정 & 백업</span>
+            </button>
+        </nav>
+
+        <!-- =========================================================
+             MODALS (Add Personal D-Day & Reset Confirmation)
+             ========================================================= -->
+        <div id="dday-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-[#0B152C] border border-amber-300/35 rounded-2xl w-full max-w-[380px] p-5 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-bold text-white font-serif">✈️ 개인 일정 & 휴가 챌린지 추가</h3>
+                    <button onclick="closeModal('dday-modal')" class="text-slate-400 hover:text-white text-lg">✕</button>
+                </div>
+                <div class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">일정 제목 (부대 훈련·근무 입력 금지)</label>
+                        <input type="text" id="dday-title-input" placeholder="예: 정기휴가 4박 5일 / 토익 정기시험" class="w-full bg-[#040814] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-300 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">예정 날짜</label>
+                        <input type="date" id="dday-date-input" class="w-full bg-[#040814] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-300 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">휴가·시험 전 미니 챌린지</label>
+                        <input type="text" id="dday-challenge-input" placeholder="예: 복귀 전까지 책 2권 완독 & 3km 12분대 돌파" class="w-full bg-[#040814] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-300 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1">달성 시 자기 보상</label>
+                        <input type="text" id="dday-reward-input" placeholder="예: 휴가 첫날 가족들과 한우 외식" class="w-full bg-[#040814] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-amber-300 focus:outline-none">
+                    </div>
+                    <div id="dday-warning" class="hidden p-2.5 rounded-xl bg-amber-950/95 border border-amber-400/70 text-amber-100 text-[11px]">
+                        🛡️ 군사 보안 민감 키워드(<span id="dday-detected-word" class="underline font-bold text-white"></span>)가 감지되었습니다. 수정해 주세요.
+                    </div>
+                </div>
+                <button onclick="addPersonalDday()" class="w-full py-2.5 rounded-xl bg-[#F6E08D] hover:bg-amber-200 text-slate-950 text-xs font-extrabold transition">
+                    일정 저장하기
+                </button>
+            </div>
+        </div>
+
+        <!-- Custom Reset Confirmation Modal (No browser confirm() used) -->
+        <div id="reset-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-[#0B152C] border border-rose-400/40 rounded-2xl w-full max-w-[360px] p-5 space-y-4 shadow-2xl">
+                <h3 class="text-base font-bold text-rose-200 font-serif">⚠️ 데이터 초기화 확인</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    현재 브라우저에 저장된 모든 기록을 지우고 초기 샘플 상태로 되돌립니다. 계속하기 전에 JSON 백업을 내보내셨는지 확인해 주세요.
+                </p>
+                <div class="flex gap-2">
+                    <button onclick="closeModal('reset-modal')" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">취소</button>
+                    <button onclick="executeFullReset()" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold">초기화 실행</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // =====================================================================
+        // 1. REAL-TIME MILITARY SECURITY KEYWORD FILTER
+        // =====================================================================
+        const FORBIDDEN_KEYWORDS = [
+            '사단', '대대', '연대', '여단', '훈련', '유격', '혹한기',
+            '근무', '당직', '작전', '주둔지', '위병소', '중대', '소대', '탄약', '암구호', '진지'
+        ];
+
+        function detectSecurityKeyword(text) {
+            if (!text) return null;
+            for (const kw of FORBIDDEN_KEYWORDS) {
+                if (text.includes(kw)) return kw;
+            }
+            return null;
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // =====================================================================
+        // 2. DATE HELPERS & LOCAL-FIRST STATE MANAGEMENT
+        // =====================================================================
+        const STORAGE_KEY = 'milli_log_v1_state';
+
+        function formatDateStr(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getTodayStr() {
+            return formatDateStr(new Date());
+        }
+
+        function getOffsetDateStr(offsetDays) {
+            const d = new Date();
+            d.setDate(d.getDate() + offsetDays);
+            return formatDateStr(d);
+        }
+
+        function calculateDaysDiff(targetDateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const target = new Date(targetDateStr + 'T00:00:00');
+            return Math.round((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function showToast(msg, icon = '✨') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            document.getElementById('toast-icon').textContent = icon;
+            toast.classList.remove('opacity-0', '-translate-y-2');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-2');
+            }, 2800);
+        }
+
+        function getInitialState() {
+            const todayStr = getTodayStr();
+            const dMinus1 = getOffsetDateStr(-1);
+            const dMinus2 = getOffsetDateStr(-2);
+            const dMinus4 = getOffsetDateStr(-4);
+            const dMinus5 = getOffsetDateStr(-5);
+            const dMinus7 = getOffsetDateStr(-7);
+            const dMinus9 = getOffsetDateStr(-9);
+            const dMinus11 = getOffsetDateStr(-11);
+
+            return {
+                enlistmentDate: getOffsetDateStr(-230),
+                dischargeDate: getOffsetDateStr(315),
+                overrideServiceRate: null,
+                nightVisionMode: false,
+                condition: '중',
+                // Default Personal Maintenance Hours (Weekday vs Weekend)
+                defaultMaintenance: {
+                    weekdayHours: 2,
+                    weekendHours: 4
+                },
+                todayAvailOverride: null,
+                // Theme 1: 체력 단련 (아령 별자리 - 3대 중량 + 군 체력등급)
+                fitness: {
+                    active: true,
+                    viewMode: 'military',
+                    militaryMetric: 'pushups',
+                    squat: 130,
+                    bench: 95,
+                    deadlift: 145,
+                    targetBig3: 400,
+                    runRecord: '12분 18초',
+                    history: [
+                        { label: '입대초', total: 260 },
+                        { label: '일병', total: 310 },
+                        { label: '상병초', total: 345 },
+                        { label: '현재', total: 370 }
+                    ],
+                    militaryTest: {
+                        pushups: 68,
+                        situps: 82,
+                        runSec: 738,
+                        history: [
+                            { label: '입대초', pushups: 46, situps: 60, runSec: 895 },
+                            { label: '일병', pushups: 56, situps: 71, runSec: 810 },
+                            { label: '상병초', pushups: 64, situps: 78, runSec: 765 },
+                            { label: '현재', pushups: 68, situps: 82, runSec: 738 }
+                        ]
+                    }
+                },
+                // Theme 2: 독서 & 교양 (펼친 책 별자리 - 병렬 다권 독서 지원)
+                reading: {
+                    active: true,
+                    booksCompleted: 18,
+                    targetBooks: 25,
+                    activeBooks: [
+                        { id: 1, title: '사피엔스 (유발 하라리)', currentPage: 340, totalPages: 636 },
+                        { id: 2, title: '도둑맞은 집중력', currentPage: 110, totalPages: 464 }
+                    ],
+                    reviews: [
+                        { id: 101, book: '돈의 심리학', date: dMinus4, quote: '부를 쌓는 것은 소득이 아니라 저축률과 인내심의 함수다.' },
+                        { id: 102, book: '아주 작은 습관의 힘', date: dMinus11, quote: '매일 1%씩 나아지면 1년 뒤에는 37배 성장한다.' }
+                    ]
+                },
+                // Theme 3: 자격증 & 어학 (학사모 별자리)
+                cert: {
+                    active: true,
+                    certName: '정보처리기사 필기·실기',
+                    examDate: getOffsetDateStr(34),
+                    completedUnits: 24,
+                    totalUnits: 30
+                },
+                // Theme 4: 재테크 & 자산 형성 (다이아몬드 별자리)
+                finance: {
+                    active: true,
+                    currentAmount: 1200,
+                    targetAmount: 2000
+                },
+                // Theme 5: 전역 준비 · 개인 목표 (종이비행기 별자리)
+                dischargePrep: {
+                    active: true,
+                    goalTitle: '전역 후 포트폴리오 & 복학 준비',
+                    milestones: [
+                        { id: 201, text: '전역 후 진로 로드맵 및 복학 수강 계획 수립', done: true },
+                        { id: 202, text: '밀리-로그(Milli-Log) 개인 프로젝트 v1.0 배포', done: true },
+                        { id: 203, text: 'GitHub 포트폴리오 README 및 회고록 정리', done: false },
+                        { id: 204, text: '이력서 초안 작성 및 관심 기업 리스트업', done: false }
+                    ]
+                },
+                // Today's Timeblocks
+                todayBlocks: [
+                    { id: 1, time: '18:00 - 18:50', themeId: 'fitness', title: '상체 웨이트 (벤치프레스 95kg & 풀업)', mins: 50, done: true },
+                    { id: 2, time: '19:10 - 20:00', themeId: 'cert', title: '정보처리기사 기출 25강 수강 및 오답정리', mins: 50, done: false },
+                    { id: 3, time: '20:10 - 20:45', themeId: 'reading', title: '사피엔스 30페이지 정독 및 밑줄 기록', mins: 35, done: false }
+                ],
+                // Daily History Map for Starlight Calendar ('별빛 달력')
+                dailyRecords: {
+                    [todayStr]: {
+                        minutes: 50,
+                        completedTasks: ['상체 웨이트 (벤치프레스 95kg & 풀업)'],
+                        reflection: ''
+                    },
+                    [dMinus1]: {
+                        minutes: 110,
+                        completedTasks: ['하체 스쿼트 130kg 루틴', '정보처리기사 23~24강 완강', '사피엔스 25페이지 독서'],
+                        reflection: '연등 시간을 활용해 인강 2강을 끝냈다. 전역 전 기사 합격 별자리가 점점 선명해진다.'
+                    },
+                    [dMinus2]: {
+                        minutes: 85,
+                        completedTasks: ['3km 뜀걸음 12분 18초 달성', '경제 뉴스 3건 스크랩'],
+                        reflection: '3km 기록을 12초 단축했다! 숨이 턱 끝까지 찼지만 호숫가 별꽃을 떠올리며 완주했다.'
+                    },
+                    [dMinus4]: {
+                        minutes: 95,
+                        completedTasks: ['돈의 심리학 완독 & 서평 기록', '벤치프레스 볼륨 훈련'],
+                        reflection: '군 생활 18번째 책을 완독했다. 규칙적인 일과 후 1시간이 쌓이니 엄청난 힘이 된다.'
+                    },
+                    [dMinus5]: {
+                        minutes: 50,
+                        completedTasks: ['정보처리기사 기출 22강'],
+                        reflection: '피곤한 날이었지만 최소 목표인 인강 1강은 반드시 지켰다.'
+                    },
+                    [dMinus7]: {
+                        minutes: 120,
+                        completedTasks: ['3대 중량 측정 (합계 360kg 돌파!)', '사피엔스 40페이지 독서', '포트폴리오 기획안 정리'],
+                        reflection: '3대 360kg 돌파! 400kg 고지까지 이제 40kg 남았다.'
+                    },
+                    [dMinus9]: {
+                        minutes: 80,
+                        completedTasks: ['장병내일준비적금 11회차 납입 확인', '정보처리기사 21강'],
+                        reflection: '적금 통장 잔고를 보며 전역 후 배낭여행과 노트북 구매 계획을 구체화했다.'
+                    },
+                    [dMinus11]: {
+                        minutes: 60,
+                        completedTasks: ['아주 작은 습관의 힘 완독'],
+                        reflection: '매일 밤 소등 전 10분의 기록이 하루를 단단하게 마무리해 준다.'
+                    }
+                },
+                // Personal Milestones & Leave D-Days
+                ddays: [
+                    {
+                        id: 1,
+                        title: '정기휴가 (4박 5일)',
+                        date: getOffsetDateStr(14),
+                        challenge: '휴가 출발 전까지 사피엔스 완독 & 3km 12분 00초 돌파',
+                        reward: '휴가 첫날 가족들과 한우 외식 & 대형 서점 투어',
+                        challengeDone: false
+                    },
+                    {
+                        id: 2,
+                        title: '정보처리기사 시험일',
+                        date: getOffsetDateStr(34),
+                        challenge: '기출문제 30강 완강 및 최근 5개년 오답노트 2회독',
+                        reward: '시험 직후 외출 나가서 수제버거 & 카페 휴식',
+                        challengeDone: false
+                    }
+                ]
+            };
+        }
+
+        let state = loadState();
+        let calViewYear = new Date().getFullYear();
+        let calViewMonth = new Date().getMonth();
+        let selectedCalDate = getTodayStr();
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    return normalizeLoadedState(parsed);
+                }
+            } catch (e) {
+                console.error('Failed to load state:', e);
+            }
+            return getInitialState();
+        }
+
+        function normalizeLoadedState(parsed) {
+            const init = getInitialState();
+            const mergedFitness = {
+                ...init.fitness,
+                ...(parsed.fitness || {}),
+                militaryTest: {
+                    ...init.fitness.militaryTest,
+                    ...((parsed.fitness && parsed.fitness.militaryTest) || {})
+                }
+            };
+            if (!Array.isArray(mergedFitness.militaryTest.history) || mergedFitness.militaryTest.history.length === 0) {
+                mergedFitness.militaryTest.history = init.fitness.militaryTest.history;
+            }
+
+            const mergedReading = {
+                ...init.reading,
+                ...(parsed.reading || {})
+            };
+            if (!Array.isArray(mergedReading.activeBooks)) {
+                if (parsed.reading && parsed.reading.currentBookTitle) {
+                    mergedReading.activeBooks = [{
+                        id: Date.now(),
+                        title: parsed.reading.currentBookTitle,
+                        currentPage: Number(parsed.reading.currentPage) || 0,
+                        totalPages: Math.max(1, Number(parsed.reading.totalPages) || 300)
+                    }];
+                } else {
+                    mergedReading.activeBooks = init.reading.activeBooks;
+                }
+            }
+
+            return {
+                ...init,
+                ...parsed,
+                defaultMaintenance: {
+                    ...init.defaultMaintenance,
+                    ...(parsed.defaultMaintenance || {})
+                },
+                fitness: mergedFitness,
+                reading: mergedReading,
+                cert: { ...init.cert, ...(parsed.cert || {}) },
+                finance: { ...init.finance, ...(parsed.finance || {}) },
+                dischargePrep: { ...init.dischargePrep, ...(parsed.dischargePrep || {}) }
+            };
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                console.error('Failed to save state:', e);
+            }
+            renderAll();
+        }
+
+        // =====================================================================
+        // 3. CALCULATIONS (SERVICE RATE, 5-THEME GROWTH, CUMULATIVE HOURS)
+        // =====================================================================
+        function getTargetServiceRate() {
+            if (state.overrideServiceRate !== null && state.overrideServiceRate !== undefined) {
+                return Math.max(0, Math.min(100, Number(state.overrideServiceRate)));
+            }
+            const start = new Date(state.enlistmentDate + 'T00:00:00');
+            const end = new Date(state.dischargeDate + 'T00:00:00');
+            const now = new Date();
+            const totalMs = end - start;
+            if (totalMs <= 0) return 100;
+            const elapsedMs = now - start;
+            return Math.max(0, Math.min(100, (elapsedMs / totalMs) * 100));
+        }
+
+        function getRemainingDays() {
+            const diff = calculateDaysDiff(state.dischargeDate);
+            return Math.max(0, diff);
+        }
+
+        // Weekday vs Weekend default maintenance hours
+        function isTodayWeekend() {
+            const day = new Date().getDay();
+            return day === 0 || day === 6;
+        }
+
+        function getDefaultTodayHours() {
+            const dm = state.defaultMaintenance || { weekdayHours: 2, weekendHours: 4 };
+            return isTodayWeekend() ? Number(dm.weekendHours || 4) : Number(dm.weekdayHours || 2);
+        }
+
+        function getEffectiveTodayHours() {
+            if (state.todayAvailOverride !== null && state.todayAvailOverride !== undefined) {
+                return Number(state.todayAvailOverride);
+            }
+            return getDefaultTodayHours();
+        }
+
+        // ROK Army Physical Fitness Grade Evaluators (25세 이하 남성 기준)
+        function formatRunSec(totalSec) {
+            const safe = Math.max(300, Math.round(Number(totalSec) || 750));
+            const m = Math.floor(safe / 60);
+            const s = safe % 60;
+            return `${m}분 ${String(s).padStart(2, '0')}초`;
+        }
+
+        function getPushupGrade(reps) {
+            if (reps >= 72) return { label: '특급', rank: 4, color: 'text-[#F6E08D] bg-amber-400/20 border-amber-300/45' };
+            if (reps >= 64) return { label: '1급', rank: 3, color: 'text-emerald-300 bg-emerald-500/20 border-emerald-400/35' };
+            if (reps >= 56) return { label: '2급', rank: 2, color: 'text-sky-300 bg-sky-500/20 border-sky-400/35' };
+            if (reps >= 48) return { label: '3급', rank: 1, color: 'text-indigo-200 bg-indigo-500/20 border-indigo-400/35' };
+            return { label: '불합격', rank: 0, color: 'text-rose-300 bg-rose-500/20 border-rose-400/35' };
+        }
+
+        function getSitupGrade(reps) {
+            if (reps >= 86) return { label: '특급', rank: 4, color: 'text-[#F6E08D] bg-amber-400/20 border-amber-300/45' };
+            if (reps >= 78) return { label: '1급', rank: 3, color: 'text-emerald-300 bg-emerald-500/20 border-emerald-400/35' };
+            if (reps >= 70) return { label: '2급', rank: 2, color: 'text-sky-300 bg-sky-500/20 border-sky-400/35' };
+            if (reps >= 62) return { label: '3급', rank: 1, color: 'text-indigo-200 bg-indigo-500/20 border-indigo-400/35' };
+            return { label: '불합격', rank: 0, color: 'text-rose-300 bg-rose-500/20 border-rose-400/35' };
+        }
+
+        function getRunGrade(sec) {
+            if (sec <= 750) return { label: '특급', rank: 4, color: 'text-[#F6E08D] bg-amber-400/20 border-amber-300/45' };
+            if (sec <= 812) return { label: '1급', rank: 3, color: 'text-emerald-300 bg-emerald-500/20 border-emerald-400/35' };
+            if (sec <= 874) return { label: '2급', rank: 2, color: 'text-sky-300 bg-sky-500/20 border-sky-400/35' };
+            if (sec <= 936) return { label: '3급', rank: 1, color: 'text-indigo-200 bg-indigo-500/20 border-indigo-400/35' };
+            return { label: '불합격', rank: 0, color: 'text-rose-300 bg-rose-500/20 border-rose-400/35' };
+        }
+
+        function getOverallMilitaryGrade(mt) {
+            const p = getPushupGrade(mt.pushups);
+            const s = getSitupGrade(mt.situps);
+            const r = getRunGrade(mt.runSec);
+            const minRank = Math.min(p.rank, s.rank, r.rank);
+            const table = [
+                { label: '불합격', rank: 0, color: 'text-rose-300 bg-rose-500/20 border-rose-400/35' },
+                { label: '3급', rank: 1, color: 'text-indigo-200 bg-indigo-500/20 border-indigo-400/35' },
+                { label: '2급', rank: 2, color: 'text-sky-300 bg-sky-500/20 border-sky-400/35' },
+                { label: '1급', rank: 3, color: 'text-emerald-300 bg-emerald-500/20 border-emerald-400/35' },
+                { label: '특급전사', rank: 4, color: 'text-[#F6E08D] bg-amber-400/25 border-amber-300/50' }
+            ];
+            // Continuous progress ratio toward Special Warrior (특급전사: 72 pushups, 86 situps, 750s 3km)
+            const pRatio = Math.min(1, mt.pushups / 72);
+            const sRatio = Math.min(1, mt.situps / 86);
+            const rRatio = Math.min(1, Math.max(0, (1050 - mt.runSec) / (1050 - 750)));
+            const scoreRatio = (pRatio + sRatio + rRatio) / 3;
+            return { ...table[minRank], pushupGrade: p, situpGrade: s, runGrade: r, scoreRatio };
+        }
+
+        function getThemeProgressMap() {
+            const big3Total = state.fitness.squat + state.fitness.bench + state.fitness.deadlift;
+            const big3Ratio = Math.min(1, big3Total / Math.max(1, state.fitness.targetBig3));
+            const milGrade = getOverallMilitaryGrade(state.fitness.militaryTest);
+            const fitnessRatio = Math.min(1, (big3Ratio + milGrade.scoreRatio) / 2);
+
+            const activeBooks = state.reading.activeBooks || [];
+            const booksFractionSum = activeBooks.reduce((sum, b) => {
+                return sum + Math.min(1, (Number(b.currentPage) || 0) / Math.max(1, Number(b.totalPages) || 1));
+            }, 0);
+            const readingRatio = Math.min(1, (state.reading.booksCompleted + booksFractionSum) / Math.max(1, state.reading.targetBooks));
+
+            const certRatio = Math.min(1, state.cert.completedUnits / Math.max(1, state.cert.totalUnits));
+
+            const currentAmt = Number(state.finance.currentAmount) || 0;
+            const targetAmt = Math.max(1, Number(state.finance.targetAmount) || 2000);
+            const financeRatio = Math.min(1, currentAmt / targetAmt);
+
+            const milestones = state.dischargePrep.milestones || [];
+            const doneMilestones = milestones.filter(m => m.done).length;
+            const prepRatio = milestones.length > 0 ? Math.min(1, doneMilestones / milestones.length) : 0;
+
+            return {
+                fitness: { active: state.fitness.active, ratio: fitnessRatio },
+                reading: { active: state.reading.active, ratio: readingRatio },
+                cert: { active: state.cert.active, ratio: certRatio },
+                finance: { active: state.finance.active, ratio: financeRatio },
+                dischargePrep: { active: state.dischargePrep.active, ratio: prepRatio }
+            };
+        }
+
+        function getOverallGrowthRate() {
+            const map = getThemeProgressMap();
+            const activeList = Object.values(map).filter(t => t.active);
+            const pool = activeList.length > 0 ? activeList : Object.values(map);
+            const avg = pool.reduce((sum, item) => sum + item.ratio, 0) / pool.length;
+            return Math.min(100, avg * 100);
+        }
+
+        function getCumulativeStats() {
+            const baseHours = 152.0;
+            const loggedMins = Object.values(state.dailyRecords).reduce((acc, r) => acc + (r.minutes || 0), 0);
+            const totalHours = (baseHours + loggedMins / 60).toFixed(1);
+            const activeDays = Object.keys(state.dailyRecords).filter(k => {
+                const r = state.dailyRecords[k];
+                return (r.minutes && r.minutes > 0) || (r.reflection && r.reflection.trim().length > 0);
+            }).length + 6;
+            return { totalHours, activeDays };
+        }
+
+        // =====================================================================
+        // 4. ILLUSTRATED NIGHT-TO-DAWN SKY & 5-CONSTELLATION CANVAS ENGINE
+        // =====================================================================
+        const canvas = document.getElementById('sky-canvas');
+        const ctx = canvas.getContext('2d');
+        let cw = 420;
+        let ch = 330;
+
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            cw = rect.width || 420;
+            ch = rect.height || 330;
+            canvas.width = cw * dpr;
+            canvas.height = ch * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        // Ambient Milky Way & Background Stars
+        const AMBIENT_STARS = Array.from({ length: 135 }, (_, i) => {
+            const inMilkyWay = i < 65;
+            const t = (i % 65) / 65;
+            const x = inMilkyWay
+                ? Math.min(0.98, Math.max(0.02, t + (Math.sin(i * 17.3) * 0.13)))
+                : ((i * 73) % 100) / 100;
+            const y = inMilkyWay
+                ? Math.min(0.68, Math.max(0.04, (1 - t) * 0.58 + (Math.cos(i * 11.7) * 0.12)))
+                : ((i * 41) % 66) / 100;
+            return {
+                x,
+                y,
+                r: inMilkyWay ? (0.7 + (i % 3) * 0.45) : (0.6 + (i % 4) * 0.35),
+                phase: i * 0.9,
+                speed: 0.0018 + (i % 5) * 0.0005,
+                tint: i % 4 === 0 ? '#F6E08D' : (i % 3 === 0 ? '#BAE6FD' : '#FFFFFF')
+            };
+        });
+
+        // 5 Minimal Symbol Constellations positioned cleanly in the upper sky
+        const CONSTELLATION_MAP = {
+            // 💪 체력 단련 -> 아령(덤벨) 별자리
+            fitness: {
+                label: '체력 · 아령',
+                colorGlow: '#F6E08D',
+                auraRgba: 'rgba(246, 224, 141, 0.24)',
+                nodes: [
+                    { x: 0.08, y: 0.29 }, // 왼쪽 원판 상단
+                    { x: 0.11, y: 0.39 }, // 왼쪽 원판 하단
+                    { x: 0.12, y: 0.33 }, // 왼쪽 바 연결부
+                    { x: 0.20, y: 0.30 }, // 오른쪽 바 연결부
+                    { x: 0.20, y: 0.25 }, // 오른쪽 원판 상단
+                    { x: 0.23, y: 0.35 }  // 오른쪽 원판 하단
+                ],
+                edges: [[0,1], [0,2], [1,2], [2,3], [3,4], [3,5], [4,5]]
+            },
+            // 🎓 자격증 & 어학 -> 학사모 별자리
+            cert: {
+                label: '자격증 · 학사모',
+                colorGlow: '#7DD3FC',
+                auraRgba: 'rgba(125, 211, 252, 0.24)',
+                nodes: [
+                    { x: 0.50, y: 0.16 }, // 사각모 상단 꼭짓점
+                    { x: 0.41, y: 0.22 }, // 사각모 좌측 끝
+                    { x: 0.50, y: 0.27 }, // 사각모 하단 꼭짓점
+                    { x: 0.59, y: 0.22 }, // 사각모 우측 끝
+                    { x: 0.45, y: 0.31 }, // 모자 본체 좌하단
+                    { x: 0.55, y: 0.31 }, // 모자 본체 우하단
+                    { x: 0.60, y: 0.30 }  // 학사모 술(태슬)
+                ],
+                edges: [[0,1], [1,2], [2,3], [3,0], [1,4], [4,5], [5,3], [3,6]]
+            },
+            // 📚 독서 & 교양 -> 펼쳐진 책 별자리
+            reading: {
+                label: '독서 · 펼친 책',
+                colorGlow: '#C4B5FD',
+                auraRgba: 'rgba(196, 181, 253, 0.24)',
+                nodes: [
+                    { x: 0.84, y: 0.30 }, // 책등 상단
+                    { x: 0.84, y: 0.39 }, // 책등 하단
+                    { x: 0.75, y: 0.26 }, // 왼쪽 페이지 상단
+                    { x: 0.75, y: 0.36 }, // 왼쪽 페이지 하단
+                    { x: 0.93, y: 0.26 }, // 오른쪽 페이지 상단
+                    { x: 0.93, y: 0.36 }  // 오른쪽 페이지 하단
+                ],
+                edges: [[0,1], [0,2], [2,3], [3,1], [0,4], [4,5], [5,1]]
+            },
+            // 💰 재테크 & 자산 -> 다이아몬드(보석) 별자리
+            finance: {
+                label: '재테크 · 다이아',
+                colorGlow: '#6EE7B7',
+                auraRgba: 'rgba(110, 231, 183, 0.24)',
+                nodes: [
+                    { x: 0.26, y: 0.43 }, // 크라운 좌상단
+                    { x: 0.34, y: 0.43 }, // 크라운 우상단
+                    { x: 0.22, y: 0.48 }, // 거들 좌측 끝
+                    { x: 0.30, y: 0.48 }, // 중앙 패싯
+                    { x: 0.38, y: 0.48 }, // 거들 우측 끝
+                    { x: 0.30, y: 0.55 }  // 보석 하단 꼭짓점
+                ],
+                edges: [[0,1], [0,2], [1,4], [2,3], [3,4], [0,3], [1,3], [2,5], [3,5], [4,5]]
+            },
+            // 🚀 전역 준비 -> 비상하는 종이비행기 별자리
+            dischargePrep: {
+                label: '전역준비 · 비행기',
+                colorGlow: '#FDA4AF',
+                auraRgba: 'rgba(253, 164, 175, 0.24)',
+                nodes: [
+                    { x: 0.79, y: 0.41 }, // 비행기 기수(선두)
+                    { x: 0.62, y: 0.45 }, // 상단 날개 끝
+                    { x: 0.68, y: 0.49 }, // 중앙 접힘선
+                    { x: 0.69, y: 0.55 }, // 하단 동체 꼬리
+                    { x: 0.75, y: 0.54 }, // 하단 날개 끝
+                    { x: 0.72, y: 0.50 }  // 내부 날개 접힘부
+                ],
+                edges: [[0,1], [1,2], [2,0], [0,4], [4,5], [5,0], [2,3], [3,5]]
+            }
+        };
+
+        let hoveredConstellation = null;
+
+        function getConstellationAt(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            const px = clientX - rect.left;
+            const py = clientY - rect.top;
+            let closestKey = null;
+            let minDist = 42;
+
+            Object.keys(CONSTELLATION_MAP).forEach(key => {
+                const nodes = CONSTELLATION_MAP[key].nodes;
+                const cx = (nodes.reduce((s, n) => s + n.x, 0) / nodes.length) * cw;
+                const cy = (nodes.reduce((s, n) => s + n.y, 0) / nodes.length) * ch;
+                const dist = Math.hypot(px - cx, py - cy);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closestKey = key;
+                }
+            });
+            return closestKey;
+        }
+
+        canvas.addEventListener('mousemove', e => {
+            const hit = getConstellationAt(e.clientX, e.clientY);
+            hoveredConstellation = hit;
+            canvas.style.cursor = hit ? 'pointer' : 'default';
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            hoveredConstellation = null;
+            canvas.style.cursor = 'default';
+        });
+
+        canvas.addEventListener('click', e => {
+            const hit = getConstellationAt(e.clientX, e.clientY);
+            if (hit) {
+                jumpToTheme(hit);
+            }
+        });
+
+        let shootingParticles = [];
+
+        function launchShootingStar(themeId) {
+            const targetConst = CONSTELLATION_MAP[themeId] || CONSTELLATION_MAP.fitness;
+            const targetNode = targetConst.nodes[1] || targetConst.nodes[0];
+            shootingParticles.push({
+                sx: cw * 0.5,
+                sy: ch * 0.76,
+                tx: cw * targetNode.x,
+                ty: ch * targetNode.y,
+                progress: 0
+            });
+        }
+
+        // 2.5s Midnight-to-Dawn Timelapse Animation State
+        let animState = {
+            isPlaying: true,
+            startTime: 0,
+            duration: 2500,
+            displayedRate: 0
+        };
+
+        function triggerTimelapse() {
+            animState.isPlaying = true;
+            animState.startTime = performance.now();
+            animState.displayedRate = 0;
+        }
+
+        // Linear color interpolation between two hex colors (#RRGGBB)
+        function lerpColor(hex1, hex2, t) {
+            const c1 = parseInt(hex1.slice(1), 16);
+            const c2 = parseInt(hex2.slice(1), 16);
+            const r1 = (c1 >> 16) & 255, g1 = (c1 >> 8) & 255, b1 = c1 & 255;
+            const r2 = (c2 >> 16) & 255, g2 = (c2 >> 8) & 255, b2 = c2 & 255;
+            const r = Math.round(r1 + (r2 - r1) * t);
+            const g = Math.round(g1 + (g2 - g1) * t);
+            const b = Math.round(b1 + (b2 - b1) * t);
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        // Computes sky gradient colors from service rate (0% Deep Night -> 50% Dawn -> 100% Morning)
+        function getSkyColors(rate) {
+            const clamped = Math.max(0, Math.min(100, rate));
+            const night = { top: '#040814', mid: '#0B152C', horizon: '#162952' };
+            const dawn = { top: '#141438', mid: '#3B2360', horizon: '#C2647A' };
+            const morning = { top: '#2E6DB4', mid: '#78B3E6', horizon: '#FDE68A' };
+
+            if (clamped <= 50) {
+                const t = clamped / 50;
+                return {
+                    top: lerpColor(night.top, dawn.top, t),
+                    mid: lerpColor(night.mid, dawn.mid, t),
+                    horizon: lerpColor(night.horizon, dawn.horizon, t)
+                };
+            }
+            const t = (clamped - 50) / 50;
+            return {
+                top: lerpColor(dawn.top, morning.top, t),
+                mid: lerpColor(dawn.mid, morning.mid, t),
+                horizon: lerpColor(dawn.horizon, morning.horizon, t)
+            };
+        }
+
+        // Draws the glowing golden star-flower rising from the reflective lake
+        function drawStarFlower(ctx, x, y, bloomRatio, now) {
+            const safeRatio = Math.max(0, Math.min(1, bloomRatio || 0));
+            const stemH = 18 + safeRatio * 10;
+            const tipY = y - stemH;
+            const pulse = 1 + 0.1 * Math.sin(now * 0.0035);
+
+            ctx.save();
+
+            // Subtle water ripple rings
+            ctx.strokeStyle = 'rgba(246, 224, 141, 0.3)';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.ellipse(x, y + 1, 10, 2.2, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Vertical reflection shimmer on lake
+            const reflGrad = ctx.createLinearGradient(x, y + 2, x, y + 20);
+            reflGrad.addColorStop(0, `rgba(246, 224, 141, ${0.35 + safeRatio * 0.35})`);
+            reflGrad.addColorStop(1, 'rgba(246, 224, 141, 0)');
+            ctx.strokeStyle = reflGrad;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(x, y + 2);
+            ctx.lineTo(x, y + 18);
+            ctx.stroke();
+
+            // Stem & tiny golden leaves
+            ctx.strokeStyle = '#F6E08D';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.quadraticCurveTo(x - 1.5, y - stemH * 0.5, x, tipY);
+            ctx.stroke();
+
+            ctx.fillStyle = '#F6E08D';
+            ctx.beginPath();
+            ctx.ellipse(x - 3.5, y - stemH * 0.42, 3, 1.2, -0.45, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(x + 3.5, y - stemH * 0.56, 3, 1.2, 0.45, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Flower glow aura scaled by today's completion ratio
+            const glowR = (10 + safeRatio * 14) * pulse;
+            const aura = ctx.createRadialGradient(x, tipY, 1, x, tipY, glowR);
+            aura.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+            aura.addColorStop(0.45, `rgba(246, 224, 141, ${0.35 + safeRatio * 0.4})`);
+            aura.addColorStop(1, 'rgba(246, 224, 141, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(x, tipY, glowR, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 5-point Star Bloom
+            const outerR = (4.5 + safeRatio * 3) * pulse;
+            const innerR = outerR * 0.46;
+            ctx.fillStyle = '#FEF9C3';
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const angle = (Math.PI / 5) * i - Math.PI / 2;
+                const r = i % 2 === 0 ? outerR : innerR;
+                const px = x + Math.cos(angle) * r;
+                const py = tipY + Math.sin(angle) * r;
+                if (i === 0) ctx.moveTo(px, py);
+                else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        // Delicate 4-point star sparkle flare for illuminated constellation nodes
+        function drawStarSparkle(ctx, x, y, radius, color) {
+            ctx.save();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(x - radius, y);
+            ctx.lineTo(x + radius, y);
+            ctx.moveTo(x, y - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawSkyFrame(now) {
+            const targetRate = getTargetServiceRate();
+            let effectiveRate = targetRate;
+
+            if (animState.isPlaying) {
+                const elapsed = now - animState.startTime;
+                if (elapsed < 950) {
+                    effectiveRate = 0;
+                } else if (elapsed < animState.duration) {
+                    const t = (elapsed - 950) / (animState.duration - 950);
+                    const eased = 1 - Math.pow(1 - t, 3);
+                    effectiveRate = targetRate * eased;
+                } else {
+                    effectiveRate = targetRate;
+                    animState.isPlaying = false;
+                }
+            }
+            animState.displayedRate = effectiveRate;
+
+            const renderRate = state.nightVisionMode ? 0 : effectiveRate;
+            const isBrightMorning = renderRate >= 60;
+            const skyCols = getSkyColors(renderRate);
+
+            // 1. Sky Gradient Background
+            const grad = ctx.createLinearGradient(0, 0, 0, ch * 0.78);
+            grad.addColorStop(0, skyCols.top);
+            grad.addColorStop(0.55, skyCols.mid);
+            grad.addColorStop(1, skyCols.horizon);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, cw, ch);
+
+            // 2. Subtle Milky Way Nebula Glow
+            const nebulaAlpha = Math.max(0.08, 0.36 - (renderRate / 100) * 0.28);
+            const neb1 = ctx.createRadialGradient(cw * 0.25, ch * 0.16, 5, cw * 0.25, ch * 0.16, cw * 0.35);
+            neb1.addColorStop(0, `rgba(96, 165, 250, ${nebulaAlpha})`);
+            neb1.addColorStop(1, 'rgba(30, 58, 138, 0)');
+            ctx.fillStyle = neb1;
+            ctx.fillRect(0, 0, cw, ch * 0.72);
+
+            const neb2 = ctx.createRadialGradient(cw * 0.78, ch * 0.22, 5, cw * 0.78, ch * 0.22, cw * 0.32);
+            neb2.addColorStop(0, `rgba(129, 140, 248, ${nebulaAlpha * 0.9})`);
+            neb2.addColorStop(1, 'rgba(30, 27, 75, 0)');
+            ctx.fillStyle = neb2;
+            ctx.fillRect(0, 0, cw, ch * 0.72);
+
+            // 3. Ambient Twinkling Stars
+            const ambientAlphaScale = Math.max(0.15, 1 - (renderRate / 100) * 0.85);
+            AMBIENT_STARS.forEach(s => {
+                const twinkle = 0.45 + 0.55 * Math.sin(now * s.speed + s.phase);
+                ctx.globalAlpha = twinkle * ambientAlphaScale;
+                ctx.fillStyle = s.tint;
+                ctx.beginPath();
+                ctx.arc(s.x * cw, s.y * ch, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+
+            // 4. Drifting Soft Clouds
+            const drift = Math.sin(now * 0.00025) * 10;
+            ctx.fillStyle = isBrightMorning ? 'rgba(255, 255, 255, 0.22)' : 'rgba(147, 197, 253, 0.08)';
+            [
+                { x: cw * 0.12 + drift, y: ch * 0.54, r: 34 },
+                { x: cw * 0.22 + drift, y: ch * 0.56, r: 26 },
+                { x: cw * 0.85 - drift, y: ch * 0.52, r: 38 },
+                { x: cw * 0.76 - drift, y: ch * 0.55, r: 25 }
+            ].forEach(c => {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 5. Rising Sun (or Crescent Moon at Night)
+            const horizonY = ch * 0.72;
+            if (renderRate > 12) {
+                const sunProgress = (renderRate - 12) / 88;
+                const sunX = cw * 0.5;
+                const sunY = horizonY + 18 - sunProgress * (ch * 0.42);
+                const sunRadius = 15 + sunProgress * 5;
+
+                const sunGlow = ctx.createRadialGradient(sunX, sunY, 2, sunX, sunY, sunRadius * 4.2);
+                sunGlow.addColorStop(0, 'rgba(254, 243, 199, 0.85)');
+                sunGlow.addColorStop(0.45, 'rgba(251, 191, 36, 0.32)');
+                sunGlow.addColorStop(1, 'rgba(251, 191, 36, 0)');
+                ctx.fillStyle = sunGlow;
+                ctx.beginPath();
+                ctx.arc(sunX, sunY, sunRadius * 4.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#FEF3C7';
+                ctx.beginPath();
+                ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                const moonX = cw * 0.64;
+                const moonY = ch * 0.14;
+                const moonGlow = ctx.createRadialGradient(moonX, moonY, 1, moonX, moonY, 26);
+                moonGlow.addColorStop(0, 'rgba(254, 249, 195, 0.65)');
+                moonGlow.addColorStop(1, 'rgba(254, 249, 195, 0)');
+                ctx.fillStyle = moonGlow;
+                ctx.beginPath();
+                ctx.arc(moonX, moonY, 26, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#FEF9C3';
+                ctx.beginPath();
+                ctx.arc(moonX, moonY, 7.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // 6. 5 Theme Constellations (Hybrid Night Glow -> Morning Gold-Foil Chart)
+            const progressMap = getThemeProgressMap();
+            const timelapseBoost = animState.isPlaying ? Math.min(1, (now - animState.startTime) / 850) : 1;
+
+            Object.keys(CONSTELLATION_MAP).forEach(key => {
+                const cData = CONSTELLATION_MAP[key];
+                const prog = progressMap[key];
+                const totalNodes = cData.nodes.length;
+                const litStars = Math.round(prog.ratio * totalNodes * timelapseBoost);
+                const isCompleted = prog.ratio >= 0.999 && timelapseBoost >= 0.95;
+                const isHovered = hoveredConstellation === key;
+
+                const cx = (cData.nodes.reduce((s, n) => s + n.x, 0) / totalNodes) * cw;
+                const cy = (cData.nodes.reduce((s, n) => s + n.y, 0) / totalNodes) * ch;
+
+                // Soft aura on 100% completion or interactive hover
+                if (isCompleted || isHovered) {
+                    const pulseAura = isCompleted ? (1 + 0.08 * Math.sin(now * 0.0025)) : 1;
+                    const auraR = (isCompleted ? 44 : 38) * pulseAura;
+                    const aura = ctx.createRadialGradient(cx, cy, 4, cx, cy, auraR);
+                    aura.addColorStop(0, isCompleted ? cData.auraRgba : 'rgba(246, 224, 141, 0.25)');
+                    aura.addColorStop(1, 'rgba(246, 224, 141, 0)');
+                    ctx.fillStyle = aura;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, auraR, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Draw Constellation Lines
+                cData.edges.forEach(([i, j]) => {
+                    const p1 = cData.nodes[i];
+                    const p2 = cData.nodes[j];
+                    const isEdgeLit = i < litStars && j < litStars;
+
+                    ctx.save();
+                    if (isBrightMorning) {
+                        ctx.strokeStyle = isEdgeLit ? '#0F172A' : 'rgba(15, 23, 42, 0.22)';
+                        ctx.lineWidth = isEdgeLit ? 2.3 : 1;
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x * cw, p1.y * ch);
+                        ctx.lineTo(p2.x * cw, p2.y * ch);
+                        ctx.stroke();
+
+                        if (isEdgeLit) {
+                            ctx.strokeStyle = isCompleted ? '#FEF08A' : '#F6E08D';
+                            ctx.lineWidth = 1.2;
+                            ctx.beginPath();
+                            ctx.moveTo(p1.x * cw, p1.y * ch);
+                            ctx.lineTo(p2.x * cw, p2.y * ch);
+                            ctx.stroke();
+                        }
+                    } else {
+                        ctx.strokeStyle = isEdgeLit
+                            ? (isCompleted ? cData.colorGlow : 'rgba(246, 224, 141, 0.78)')
+                            : 'rgba(148, 163, 184, 0.22)';
+                        ctx.lineWidth = isEdgeLit ? (isCompleted ? 1.55 : 1.25) : 0.8;
+                        if (!isEdgeLit) ctx.setLineDash([2, 3]);
+                        ctx.beginPath();
+                        ctx.moveTo(p1.x * cw, p1.y * ch);
+                        ctx.lineTo(p2.x * cw, p2.y * ch);
+                        ctx.stroke();
+                    }
+                    ctx.restore();
+                });
+
+                // Draw Constellation Nodes
+                cData.nodes.forEach((node, idx) => {
+                    const nx = node.x * cw;
+                    const ny = node.y * ch;
+                    const isLit = idx < litStars;
+
+                    ctx.save();
+                    if (isBrightMorning) {
+                        if (isLit) {
+                            ctx.fillStyle = '#0F172A';
+                            ctx.beginPath();
+                            ctx.arc(nx, ny, 4.1, 0, Math.PI * 2);
+                            ctx.fill();
+
+                            ctx.fillStyle = isCompleted ? '#FEF08A' : '#F6E08D';
+                            ctx.beginPath();
+                            ctx.arc(nx, ny, 2.5, 0, Math.PI * 2);
+                            ctx.fill();
+                        } else {
+                            ctx.strokeStyle = 'rgba(15, 23, 42, 0.45)';
+                            ctx.lineWidth = 1;
+                            ctx.beginPath();
+                            ctx.arc(nx, ny, 2.2, 0, Math.PI * 2);
+                            ctx.stroke();
+                        }
+                    } else {
+                        if (isLit) {
+                            const pulse = 1 + 0.2 * Math.sin(now * 0.004 + idx);
+                            const g = ctx.createRadialGradient(nx, ny, 0.5, nx, ny, 8.5 * pulse);
+                            g.addColorStop(0, '#FFFFFF');
+                            g.addColorStop(0.4, cData.colorGlow);
+                            g.addColorStop(1, 'rgba(246, 224, 141, 0)');
+                            ctx.fillStyle = g;
+                            ctx.beginPath();
+                            ctx.arc(nx, ny, 8.5 * pulse, 0, Math.PI * 2);
+                            ctx.fill();
+
+                            if (isCompleted || idx === 0) {
+                                drawStarSparkle(ctx, nx, ny, 5.5 * pulse, 'rgba(255, 255, 255, 0.72)');
+                            }
+
+                            ctx.fillStyle = '#FFFFFF';
+                            ctx.beginPath();
+                            ctx.arc(nx, ny, 2.2, 0, Math.PI * 2);
+                            ctx.fill();
+                        } else {
+                            ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+                            ctx.beginPath();
+                            ctx.arc(nx, ny, 1.6, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                    ctx.restore();
+                });
+
+                // Subtle Theme Label below each symbol constellation
+                const maxY = Math.max(...cData.nodes.map(n => n.y)) * ch;
+                ctx.save();
+                ctx.font = `${isHovered || isCompleted ? '700' : '600'} 9px "Noto Sans KR", sans-serif`;
+                ctx.textAlign = 'center';
+                ctx.fillStyle = isBrightMorning
+                    ? (isHovered ? '#0F172A' : 'rgba(15, 23, 42, 0.8)')
+                    : (isHovered || isCompleted ? '#F6E08D' : 'rgba(226, 232, 240, 0.75)');
+                ctx.fillText(isCompleted ? `✦ ${cData.label} ✦` : cData.label, cx, maxY + 13);
+                ctx.restore();
+            });
+
+            // 7. Shooting Star Particles (When task is checked)
+            shootingParticles = shootingParticles.filter(p => p.progress < 1);
+            shootingParticles.forEach(p => {
+                p.progress += 0.032;
+                const ease = 1 - Math.pow(1 - p.progress, 2);
+                const cx = p.sx + (p.tx - p.sx) * ease;
+                const cy = p.sy + (p.ty - p.sy) * ease - Math.sin(ease * Math.PI) * 35;
+
+                ctx.save();
+                const gradTail = ctx.createRadialGradient(cx, cy, 1, cx, cy, 14);
+                gradTail.addColorStop(0, '#FFFFFF');
+                gradTail.addColorStop(0.5, '#F6E08D');
+                gradTail.addColorStop(1, 'rgba(246, 224, 141, 0)');
+                ctx.fillStyle = gradTail;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 8. Misty Snow-Capped Mountain Ridge
+            ctx.save();
+            ctx.fillStyle = isBrightMorning ? '#1E293B' : '#1E3A5F';
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY + 12);
+            ctx.lineTo(0, horizonY - 18);
+            ctx.lineTo(cw * 0.14, horizonY - 34);
+            ctx.lineTo(cw * 0.28, horizonY - 12);
+            ctx.lineTo(cw * 0.44, horizonY - 38);
+            ctx.lineTo(cw * 0.60, horizonY - 15);
+            ctx.lineTo(cw * 0.78, horizonY - 40);
+            ctx.lineTo(cw * 0.92, horizonY - 20);
+            ctx.lineTo(cw, horizonY - 28);
+            ctx.lineTo(cw, horizonY + 12);
+            ctx.closePath();
+            ctx.fill();
+
+            // Snow caps
+            ctx.fillStyle = isBrightMorning ? 'rgba(248, 250, 252, 0.85)' : 'rgba(226, 232, 240, 0.72)';
+            [
+                [cw * 0.14, horizonY - 34, cw * 0.09, horizonY - 22, cw * 0.19, horizonY - 23],
+                [cw * 0.44, horizonY - 38, cw * 0.38, horizonY - 24, cw * 0.50, horizonY - 25],
+                [cw * 0.78, horizonY - 40, cw * 0.71, horizonY - 24, cw * 0.84, horizonY - 25]
+            ].forEach(([px, py, lx, ly, rx, ry]) => {
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.lineTo(lx, ly);
+                ctx.lineTo(px, ly + 3);
+                ctx.lineTo(rx, ry);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            // Foreground ridge
+            ctx.fillStyle = isBrightMorning ? '#0F172A' : '#10243E';
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY + 12);
+            ctx.lineTo(0, horizonY - 5);
+            ctx.quadraticCurveTo(cw * 0.25, horizonY - 18, cw * 0.5, horizonY - 4);
+            ctx.quadraticCurveTo(cw * 0.78, horizonY - 18, cw, horizonY - 4);
+            ctx.lineTo(cw, horizonY + 12);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            // 9. Calm Reflective Lake Surface
+            const lakeGrad = ctx.createLinearGradient(0, horizonY + 4, 0, ch);
+            lakeGrad.addColorStop(0, isBrightMorning ? '#1E3A5F' : '#132A46');
+            lakeGrad.addColorStop(1, '#040814');
+            ctx.fillStyle = lakeGrad;
+            ctx.fillRect(0, horizonY + 4, cw, ch - horizonY);
+
+            // Tiny silhouette gazing at the stars
+            const silX = cw * 0.39;
+            const silY = horizonY + 28;
+            ctx.fillStyle = '#040814';
+            ctx.beginPath();
+            ctx.arc(silX, silY - 12, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(silX - 2.3, silY - 9, 4.6, 9);
+
+            // Golden Star-Flower blooming by today's completed blocks
+            const doneCount = state.todayBlocks.filter(b => b.done).length;
+            const totalCount = Math.max(1, state.todayBlocks.length);
+            drawStarFlower(ctx, cw * 0.54, horizonY + 29, doneCount / totalCount, now);
+
+            requestAnimationFrame(drawSkyFrame);
+        }
+
+        // =====================================================================
+        // 5. UI RENDERERS
+        // =====================================================================
+        function renderAll() {
+            renderHeroOverlay();
+            renderTodayTab();
+            renderThemesTab();
+            renderCalendarTab();
+            renderSettingsTab();
+        }
+
+        function renderHeroOverlay() {
+            const serviceRate = getTargetServiceRate();
+            const growthRate = getOverallGrowthRate();
+            const dday = getRemainingDays();
+
+            document.getElementById('hero-dday-pill').textContent = `D-${dday}`;
+            document.getElementById('hero-service-rate').textContent = `${serviceRate.toFixed(1)}%`;
+            document.getElementById('hero-growth-rate').textContent = `${growthRate.toFixed(1)}%`;
+
+            let phaseLabel = '별빛 행군의 밤 · 은하수 관측 중';
+            if (state.nightVisionMode) {
+                phaseLabel = '🌙 밤하늘 투시 모드 · 수집한 별자리 감상 중';
+            } else if (serviceRate >= 71) {
+                phaseLabel = '찬란한 전역의 아침 · 금박 천문도 각인';
+            } else if (serviceRate >= 31) {
+                phaseLabel = '보랏빛 새벽 여명 · 지평선 너머 아침 준비';
+            }
+            document.getElementById('sky-phase-label').textContent = phaseLabel;
+
+            const nightBtn = document.getElementById('night-toggle-btn');
+            nightBtn.className = state.nightVisionMode
+                ? 'p-1.5 rounded-xl bg-[#F6E08D] text-slate-950 font-bold text-xs shadow-lg transition active:scale-95'
+                : 'p-1.5 rounded-xl bg-[#040814]/75 hover:bg-[#0B152C]/90 backdrop-blur-md border border-white/15 text-xs text-amber-200 transition active:scale-95';
+
+            const pMap = getThemeProgressMap();
+            ['fitness', 'cert', 'reading', 'finance', 'dischargePrep'].forEach(key => {
+                const total = CONSTELLATION_MAP[key].nodes.length;
+                const lit = Math.round(pMap[key].ratio * total);
+                const el = document.getElementById(`legend-${key}`);
+                if (el) el.textContent = `${lit}/${total}`;
+            });
+        }
+
+        function renderTodayTab() {
+            const stats = getCumulativeStats();
+            document.getElementById('stat-total-hours').textContent = stats.totalHours;
+            document.getElementById('stat-active-days').textContent = stats.activeDays;
+
+            const doneCount = state.todayBlocks.filter(b => b.done).length;
+            const totalCount = state.todayBlocks.length;
+            document.getElementById('star-flower-status').textContent = `${doneCount}/${totalCount}`;
+            document.getElementById('today-date-badge').textContent = getTodayStr();
+
+            // Sync weekday/weekend default maintenance time selector
+            const isWknd = isTodayWeekend();
+            const defHours = getDefaultTodayHours();
+            const effHours = getEffectiveTodayHours();
+            const dayBadge = document.getElementById('avail-day-type-badge');
+            if (dayBadge) {
+                dayBadge.textContent = isWknd ? `주말 기본 ${defHours}h` : `주중 기본 ${defHours}h`;
+                dayBadge.className = isWknd
+                    ? 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-400/20 text-[#F6E08D]'
+                    : 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-200';
+            }
+            const availSel = document.getElementById('avail-time');
+            if (availSel) {
+                availSel.value = String(effHours);
+            }
+
+            document.querySelectorAll('.cond-btn').forEach(btn => {
+                if (btn.dataset.cond === state.condition) {
+                    btn.className = 'cond-btn py-1 rounded-lg text-xs font-bold transition bg-[#F6E08D] text-slate-950';
+                } else {
+                    btn.className = 'cond-btn py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
+                }
+            });
+
+            // Selectable 5 Theme Pills
+            const pillDefs = [
+                { key: 'fitness', icon: '💪', name: '체력', activeCls: 'bg-amber-400/20 text-[#F6E08D] border-amber-300/45' },
+                { key: 'reading', icon: '📚', name: '독서', activeCls: 'bg-indigo-400/20 text-indigo-200 border-indigo-300/45' },
+                { key: 'cert', icon: '🎓', name: '자격증', activeCls: 'bg-sky-400/20 text-sky-200 border-sky-300/45' },
+                { key: 'finance', icon: '💰', name: '재테크', activeCls: 'bg-emerald-400/20 text-emerald-200 border-emerald-300/45' },
+                { key: 'dischargePrep', icon: '🚀', name: '전역준비', activeCls: 'bg-rose-400/20 text-rose-200 border-rose-300/45' }
+            ];
+            const pillContainer = document.getElementById('today-theme-pills');
+            if (pillContainer) {
+                pillContainer.innerHTML = pillDefs.map(p => {
+                    const isActive = state[p.key] && state[p.key].active;
+                    return `
+                        <button type="button" onclick="toggleThemeActive('${p.key}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition active:scale-95 ${
+                            isActive
+                            ? p.activeCls
+                            : 'bg-[#040814]/70 text-slate-500 border-slate-800 hover:text-slate-300'
+                        }">
+                            ${p.icon} ${p.name}
+                        </button>
+                    `;
+                }).join('');
+            }
+
+            const themeMeta = {
+                fitness: { icon: '💪', label: '아령 별자리' },
+                reading: { icon: '📚', label: '펼친 책 별자리' },
+                cert: { icon: '🎓', label: '학사모 별자리' },
+                finance: { icon: '💰', label: '다이아 별자리' },
+                dischargePrep: { icon: '🚀', label: '비행기 별자리' }
+            };
+
+            const blockList = document.getElementById('timeblock-list');
+            if (state.todayBlocks.length === 0) {
+                blockList.innerHTML = `<div class="text-center py-4 text-xs text-slate-500">등록된 개인정비 루틴이 없습니다. 위 버튼으로 자동 배분해 보세요.</div>`;
+            } else {
+                blockList.innerHTML = state.todayBlocks.map(b => {
+                    const meta = themeMeta[b.themeId] || themeMeta.fitness;
+                    return `
+                    <div class="flex items-center justify-between p-3 rounded-xl border transition ${
+                        b.done
+                        ? 'bg-[#0B152C]/55 border-amber-300/20 opacity-80'
+                        : 'bg-[#040814]/90 border-white/10 hover:border-amber-300/35'
+                    }">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <button onclick="toggleBlockDone(${b.id})" class="checkbox-pop w-6 h-6 rounded-lg flex items-center justify-center border shrink-0 transition ${
+                                b.done
+                                ? 'bg-[#F6E08D] border-amber-200 text-slate-950 font-extrabold'
+                                : 'border-slate-600 bg-[#0B152C] text-transparent hover:border-amber-300'
+                            }">
+                                ✓
+                            </button>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#162952] text-amber-200 border border-amber-300/20">${b.time}</span>
+                                    <span class="text-[10px] text-slate-400">${meta.icon} ${meta.label}</span>
+                                </div>
+                                <p class="text-xs font-medium mt-1 truncate ${b.done ? 'line-through text-slate-500' : 'text-slate-100'}">${b.title}</p>
+                            </div>
+                        </div>
+                        <button onclick="deleteBlock(${b.id})" class="ml-2 p-1.5 text-slate-600 hover:text-rose-400 text-xs transition" title="삭제">✕</button>
+                    </div>
+                    `;
+                }).join('');
+            }
+
+            // Recent Reflections
+            const refList = document.getElementById('reflection-list');
+            const recentReflections = Object.entries(state.dailyRecords)
+                .filter(([, rec]) => rec.reflection && rec.reflection.trim().length > 0)
+                .sort((a, b) => b[0].localeCompare(a[0]))
+                .slice(0, 4);
+
+            if (recentReflections.length === 0) {
+                refList.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-2">아직 작성된 한 줄 회고가 없습니다.</p>`;
+            } else {
+                refList.innerHTML = recentReflections.map(([dateStr, rec]) => `
+                    <div class="bg-[#040814]/80 border border-amber-300/15 rounded-xl p-3 space-y-1">
+                        <div class="flex items-center justify-between text-[10px] text-amber-200/80">
+                            <span>✦ ${dateStr}</span>
+                            <span>정비 ${rec.minutes || 0}분 완료</span>
+                        </div>
+                        <p class="text-xs font-serif text-slate-100 leading-relaxed">"${rec.reflection}"</p>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function renderThemesTab() {
+            const progressMap = getThemeProgressMap();
+
+            // 1. FITNESS CARD (3대 중량 + 군 체력등급 듀얼 트래커)
+            const f = state.fitness;
+            const mt = f.militaryTest;
+            const milEval = getOverallMilitaryGrade(mt);
+            const big3Total = f.squat + f.bench + f.deadlift;
+            const big3Pct = Math.min(100, Math.round((big3Total / f.targetBig3) * 100));
+            const milPct = Math.min(100, Math.round(milEval.scoreRatio * 100));
+            const fitnessTotalPct = Math.min(100, Math.round(progressMap.fitness.ratio * 100));
+            const maxHist = Math.max(...f.history.map(h => h.total), f.targetBig3);
+            const viewMode = f.viewMode || 'military';
+            const chartMetric = f.militaryMetric || 'pushups';
+
+            // Prepare Military Trend Chart values
+            const milHist = mt.history || [];
+            let milChartHtml = '';
+            if (chartMetric === 'pushups') {
+                const maxVal = Math.max(...milHist.map(h => h.pushups), 75);
+                milChartHtml = milHist.map((h, i) => {
+                    const hPct = Math.max(18, Math.round((h.pushups / maxVal) * 100));
+                    const isLast = i === milHist.length - 1;
+                    return `
+                        <div class="flex flex-col items-center justify-end h-full gap-1">
+                            <span class="text-[9px] font-bold ${isLast ? 'text-[#F6E08D]' : 'text-slate-400'}">${h.pushups}개</span>
+                            <div class="w-full max-w-[26px] rounded-t-md transition-all ${isLast ? 'bg-gradient-to-t from-amber-500 to-[#F6E08D]' : 'bg-slate-700'}" style="height:${hPct}%"></div>
+                            <span class="text-[9px] text-slate-400">${escapeHtml(h.label)}</span>
+                        </div>
+                    `;
+                }).join('');
+            } else if (chartMetric === 'situps') {
+                const maxVal = Math.max(...milHist.map(h => h.situps), 90);
+                milChartHtml = milHist.map((h, i) => {
+                    const hPct = Math.max(18, Math.round((h.situps / maxVal) * 100));
+                    const isLast = i === milHist.length - 1;
+                    return `
+                        <div class="flex flex-col items-center justify-end h-full gap-1">
+                            <span class="text-[9px] font-bold ${isLast ? 'text-emerald-300' : 'text-slate-400'}">${h.situps}개</span>
+                            <div class="w-full max-w-[26px] rounded-t-md transition-all ${isLast ? 'bg-gradient-to-t from-emerald-500 to-teal-200' : 'bg-slate-700'}" style="height:${hPct}%"></div>
+                            <span class="text-[9px] text-slate-400">${escapeHtml(h.label)}</span>
+                        </div>
+                    `;
+                }).join('');
+            } else {
+                // 3km run: lower seconds is faster -> taller bar for faster time!
+                const slowBase = Math.max(...milHist.map(h => h.runSec), 960) + 30;
+                const fastTop = 660; // 11m 00s visual ceiling
+                milChartHtml = milHist.map((h, i) => {
+                    const speedRatio = Math.min(1, Math.max(0.18, (slowBase - h.runSec) / (slowBase - fastTop)));
+                    const hPct = Math.round(speedRatio * 100);
+                    const isLast = i === milHist.length - 1;
+                    const mm = Math.floor(h.runSec / 60);
+                    const ss = String(h.runSec % 60).padStart(2, '0');
+                    return `
+                        <div class="flex flex-col items-center justify-end h-full gap-1">
+                            <span class="text-[9px] font-bold ${isLast ? 'text-sky-300' : 'text-slate-400'}">${mm}:${ss}</span>
+                            <div class="w-full max-w-[26px] rounded-t-md transition-all ${isLast ? 'bg-gradient-to-t from-sky-500 to-cyan-200' : 'bg-slate-700'}" style="height:${hPct}%"></div>
+                            <span class="text-[9px] text-slate-400">${escapeHtml(h.label)}</span>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const runMins = Math.floor(mt.runSec / 60);
+            const runSecs = mt.runSec % 60;
+
+            document.getElementById('card-theme-fitness').innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-xl bg-[#040814] border border-amber-300/30 flex items-center justify-center text-xl">💪</div>
+                        <div>
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <h3 class="text-sm font-extrabold text-white">체력 단련</h3>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-400/15 text-[#F6E08D] border border-amber-300/30">아령 별자리 ${fitnessTotalPct}%</span>
+                                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${milEval.color}">🎖️ ${milEval.label}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">군 체력등급(특급전사) & 3대 중량 통합 관리</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleThemeActive('fitness')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border shrink-0 ${f.active ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                        ${f.active ? '활성 중' : '비활성'}
+                    </button>
+                </div>
+
+                <!-- Sub-Tab Switcher: Military Grade vs Big 3 -->
+                <div class="grid grid-cols-2 gap-1.5 bg-[#040814]/90 p-1 rounded-xl border border-white/10">
+                    <button type="button" onclick="setFitnessViewMode('military')" class="py-1.5 rounded-lg text-[11px] font-bold transition ${viewMode === 'military' ? 'bg-[#F6E08D] text-slate-950 shadow' : 'text-slate-400 hover:text-white'}">
+                        🎖️ 군 체력등급 (${milPct}%)
+                    </button>
+                    <button type="button" onclick="setFitnessViewMode('big3')" class="py-1.5 rounded-lg text-[11px] font-bold transition ${viewMode === 'big3' ? 'bg-[#F6E08D] text-slate-950 shadow' : 'text-slate-400 hover:text-white'}">
+                        🏋️ 3대 중량 (${big3Total}kg)
+                    </button>
+                </div>
+
+                ${viewMode === 'military' ? `
+                <!-- MILITARY PHYSICAL GRADE VIEW -->
+                <div class="space-y-3">
+                    <div class="p-3 rounded-xl bg-[#040814]/85 border border-amber-300/20 space-y-1.5">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-300">종합 체력검정 등급 <span class="text-[10px] text-slate-500">(3종목 최저 기준)</span></span>
+                            <span class="font-extrabold px-2 py-0.5 rounded-md border text-[11px] ${milEval.color}">${milEval.label}</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+                            <div class="h-full bg-gradient-to-r from-amber-400 to-[#F6E08D] rounded-full transition-all duration-500" style="width:${milPct}%"></div>
+                        </div>
+                        <p class="text-[10px] text-slate-400">특급 기준: 팔굽 72개↑ · 윗몸 86개↑ · 3km 12분 30초↓</p>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <!-- Pushups -->
+                        <div class="bg-[#040814]/85 border border-white/10 rounded-xl p-2.5 text-center space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] text-slate-400">팔굽(2분)</span>
+                                <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${milEval.pushupGrade.color}">${milEval.pushupGrade.label}</span>
+                            </div>
+                            <span class="text-sm font-extrabold text-white block">${mt.pushups}개</span>
+                            <div class="flex justify-center gap-1">
+                                <button onclick="adjustMilitaryMetric('pushups', -2)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">-2</button>
+                                <button onclick="adjustMilitaryMetric('pushups', 2)" class="w-6 h-6 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 text-[#F6E08D] border border-amber-300/30 font-bold text-xs">+2</button>
+                            </div>
+                        </div>
+                        <!-- Situps -->
+                        <div class="bg-[#040814]/85 border border-white/10 rounded-xl p-2.5 text-center space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] text-slate-400">윗몸(2분)</span>
+                                <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${milEval.situpGrade.color}">${milEval.situpGrade.label}</span>
+                            </div>
+                            <span class="text-sm font-extrabold text-white block">${mt.situps}개</span>
+                            <div class="flex justify-center gap-1">
+                                <button onclick="adjustMilitaryMetric('situps', -2)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">-2</button>
+                                <button onclick="adjustMilitaryMetric('situps', 2)" class="w-6 h-6 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 border border-emerald-400/30 font-bold text-xs">+2</button>
+                            </div>
+                        </div>
+                        <!-- 3km Run -->
+                        <div class="bg-[#040814]/85 border border-white/10 rounded-xl p-2.5 text-center space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[10px] text-slate-400">3km 뜀</span>
+                                <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded border ${milEval.runGrade.color}">${milEval.runGrade.label}</span>
+                            </div>
+                            <span class="text-xs font-extrabold text-sky-200 block py-0.5">${formatRunSec(mt.runSec)}</span>
+                            <div class="flex justify-center gap-1">
+                                <button onclick="adjustMilitaryMetric('runSec', -5)" class="px-1.5 h-6 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-200 border border-sky-400/30 font-bold text-[10px]" title="5초 단축">-5초</button>
+                                <button onclick="adjustMilitaryMetric('runSec', 5)" class="px-1.5 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-[10px]" title="5초 증가">+5초</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Exact 3km Input + Snapshot Button -->
+                    <div class="flex items-center justify-between gap-1.5 bg-[#040814]/70 p-2 rounded-xl border border-white/5">
+                        <div class="flex items-center gap-1">
+                            <span class="text-[10px] text-slate-400">3km 입력:</span>
+                            <input type="number" id="mil-run-min" min="8" max="25" value="${runMins}" class="w-11 bg-[#0B152C] border border-slate-700 rounded-lg py-1 text-xs font-bold text-center text-white focus:border-sky-300 focus:outline-none">
+                            <span class="text-[10px] text-slate-400">분</span>
+                            <input type="number" id="mil-run-sec" min="0" max="59" value="${runSecs}" class="w-11 bg-[#0B152C] border border-slate-700 rounded-lg py-1 text-xs font-bold text-center text-white focus:border-sky-300 focus:outline-none">
+                            <span class="text-[10px] text-slate-400">초</span>
+                            <button onclick="saveMilitaryRunInputs()" class="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/35 text-sky-200 text-[10px] font-bold">적용</button>
+                        </div>
+                        <button onclick="snapshotMilitaryHistory()" class="px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/35 text-[#F6E08D] text-[10px] font-bold shrink-0">
+                            + 측정 기록
+                        </button>
+                    </div>
+
+                    <!-- Military Trend Chart -->
+                    <div class="pt-1.5 border-t border-white/10 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] text-slate-400">📈 종목별 체력 기록 추이</span>
+                            <div class="flex gap-1">
+                                <button onclick="setMilitaryChartMetric('pushups')" class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${chartMetric === 'pushups' ? 'bg-amber-400/20 text-[#F6E08D] border-amber-300/40' : 'bg-[#040814] text-slate-400 border-slate-800'}">팔굽</button>
+                                <button onclick="setMilitaryChartMetric('situps')" class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${chartMetric === 'situps' ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-[#040814] text-slate-400 border-slate-800'}">윗몸</button>
+                                <button onclick="setMilitaryChartMetric('runSec')" class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${chartMetric === 'runSec' ? 'bg-sky-500/20 text-sky-200 border-sky-400/40' : 'bg-[#040814] text-slate-400 border-slate-800'}">3km</button>
+                            </div>
+                        </div>
+                        <div class="grid gap-2 items-end h-24 bg-[#040814]/70 rounded-xl p-2.5 border border-white/5" style="grid-template-columns: repeat(${Math.max(1, milHist.length)}, minmax(0, 1fr));">
+                            ${milChartHtml}
+                        </div>
+                    </div>
+                </div>
+                ` : `
+                <!-- BIG 3 WEIGHTS VIEW -->
+                <div class="space-y-3">
+                    <div class="space-y-1.5">
+                        <div class="flex justify-between text-xs">
+                            <span class="text-slate-300">현재 3대 중량 합계: <strong class="text-white text-sm">${big3Total}kg</strong> / ${f.targetBig3}kg</span>
+                            <span class="font-extrabold text-[#F6E08D]">${big3Pct}%</span>
+                        </div>
+                        <div class="w-full h-2 bg-[#040814] rounded-full overflow-hidden">
+                            <div class="h-full bg-gradient-to-r from-amber-400 to-[#F6E08D] rounded-full transition-all duration-500" style="width:${big3Pct}%"></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        ${[
+                            { key: 'squat', label: '스쿼트', val: f.squat },
+                            { key: 'bench', label: '벤치프레스', val: f.bench },
+                            { key: 'deadlift', label: '데드리프트', val: f.deadlift }
+                        ].map(item => `
+                            <div class="bg-[#040814]/85 border border-white/10 rounded-xl p-2.5 text-center space-y-1.5">
+                                <span class="text-[10px] text-slate-400 block">${item.label}</span>
+                                <span class="text-sm font-extrabold text-white block">${item.val}kg</span>
+                                <div class="flex justify-center gap-1.5">
+                                    <button onclick="adjustLift('${item.key}', -5)" class="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">-5</button>
+                                    <button onclick="adjustLift('${item.key}', 5)" class="w-6 h-6 rounded-lg bg-amber-400/20 hover:bg-amber-400/35 text-[#F6E08D] border border-amber-300/30 font-bold text-xs">+5</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="pt-2 border-t border-white/10">
+                        <span class="text-[10px] text-slate-400 block mb-2">📈 3대 중량 성장 추이 그래프</span>
+                        <div class="grid grid-cols-4 gap-2 items-end h-20 bg-[#040814]/70 rounded-xl p-2.5 border border-white/5">
+                            ${f.history.map((h, i) => {
+                                const hPct = Math.max(20, Math.round((h.total / maxHist) * 100));
+                                const isLast = i === f.history.length - 1;
+                                return `
+                                <div class="flex flex-col items-center justify-end h-full gap-1">
+                                    <span class="text-[9px] font-bold ${isLast ? 'text-[#F6E08D]' : 'text-slate-400'}">${h.total}</span>
+                                    <div class="w-full max-w-[26px] rounded-t-md transition-all ${isLast ? 'bg-gradient-to-t from-amber-500 to-[#F6E08D]' : 'bg-slate-700'}" style="height:${hPct}%"></div>
+                                    <span class="text-[9px] text-slate-400">${escapeHtml(h.label)}</span>
+                                </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                </div>
+                `}
+            `;
+
+            // 2. READING CARD (병렬 다권 독서 + 새 책 추가 지원)
+            const r = state.reading;
+            const activeBooks = r.activeBooks || [];
+            const readingTotalPct = Math.min(100, Math.round(progressMap.reading.ratio * 100));
+
+            document.getElementById('card-theme-reading').innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-xl bg-[#040814] border border-indigo-300/30 flex items-center justify-center text-xl">📚</div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h3 class="text-sm font-extrabold text-white">독서 & 인문 교양</h3>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-400/15 text-indigo-200 border border-indigo-300/30">펼친 책 ${readingTotalPct}%</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">누적 완독 <strong class="text-white">${r.booksCompleted}권</strong> / 목표 ${r.targetBooks}권 · 읽는 중 <strong class="text-indigo-200">${activeBooks.length}권</strong></p>
+                        </div>
+                    </div>
+                    <button onclick="toggleThemeActive('reading')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border ${r.active ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                        ${r.active ? '활성 중' : '비활성'}
+                    </button>
+                </div>
+
+                <!-- Active Parallel Reading Books List -->
+                <div class="space-y-2">
+                    ${activeBooks.length === 0 ? `
+                        <div class="p-3.5 rounded-xl bg-[#040814]/80 border border-dashed border-indigo-400/30 text-center text-xs text-slate-400">
+                            현재 읽고 있는 책이 없습니다. 아래에서 새 책을 추가해 보세요!
+                        </div>
+                    ` : activeBooks.map(book => {
+                        const bPct = Math.min(100, Math.round((book.currentPage / Math.max(1, book.totalPages)) * 100));
+                        return `
+                        <div class="p-3 rounded-xl bg-[#040814]/85 border border-white/10 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-indigo-200 truncate">📖 ${escapeHtml(book.title)}</span>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <span class="text-xs font-extrabold text-white">${bPct}%</span>
+                                    <button onclick="deleteActiveBook(${book.id})" class="text-slate-600 hover:text-rose-400 text-xs" title="목록에서 제거">✕</button>
+                                </div>
+                            </div>
+                            <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-indigo-400 to-purple-300 rounded-full transition-all duration-500" style="width:${bPct}%"></div>
+                            </div>
+                            <div class="flex items-center justify-between pt-0.5 gap-1">
+                                <span class="text-[11px] text-slate-400">${book.currentPage} / ${book.totalPages}p</span>
+                                <div class="flex gap-1">
+                                    <button onclick="updateBookPages(${book.id}, -10)" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold">-10p</button>
+                                    <button onclick="updateBookPages(${book.id}, 20)" class="px-2 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/30 text-indigo-200 text-[10px] font-bold">+20p</button>
+                                    <button onclick="completeActiveBook(${book.id})" class="px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/35 text-[#F6E08D] text-[10px] font-bold">완독 (+1)</button>
+                                </div>
+                            </div>
+                        </div>
+                        `;
+                    }).join('')}
+                </div>
+
+                <!-- Add New Book Form (Multi-book Support) -->
+                <div class="p-2.5 rounded-xl bg-[#040814]/70 border border-indigo-400/20 space-y-2">
+                    <span class="text-[10px] font-bold text-indigo-200 block">+ 읽을 책 추가 (2권 이상 동시 독서 가능)</span>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="new-book-title-input" placeholder="책 제목 입력..." class="flex-1 min-w-0 bg-[#0B152C] border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:border-indigo-300 focus:outline-none">
+                        <input type="number" id="new-book-pages-input" min="10" max="3000" placeholder="쪽수" value="320" class="w-16 bg-[#0B152C] border border-slate-700 rounded-xl px-2 py-1.5 text-xs text-center text-amber-200 focus:border-indigo-300 focus:outline-none">
+                        <button onclick="addActiveBook()" class="px-3 py-1.5 rounded-xl bg-indigo-500/30 hover:bg-indigo-500/40 border border-indigo-400/40 text-indigo-100 text-xs font-bold shrink-0">추가</button>
+                    </div>
+                </div>
+
+                <!-- Book Review Archive -->
+                <div class="space-y-2 pt-1 border-t border-white/10">
+                    <div class="flex gap-1.5">
+                        <select id="book-review-book-select" class="max-w-[115px] bg-[#040814]/90 border border-slate-700 rounded-xl px-2 py-2 text-[11px] text-indigo-200 focus:outline-none">
+                            ${activeBooks.length > 0
+                                ? activeBooks.map(b => `<option value="${escapeHtml(b.title)}">${escapeHtml(b.title.split('(')[0].trim())}</option>`).join('')
+                                : `<option value="독서 기록">독서 기록</option>`}
+                        </select>
+                        <input type="text" id="book-review-input" placeholder="한 줄 서평·문장 기록..." class="flex-1 min-w-0 bg-[#040814]/90 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-300 focus:outline-none">
+                        <button onclick="addBookReview()" class="px-3 py-2 rounded-xl bg-indigo-500/25 border border-indigo-400/35 text-indigo-200 text-xs font-bold shrink-0">저장</button>
+                    </div>
+                    <div class="space-y-1.5 max-h-28 overflow-y-auto">
+                        ${r.reviews.map(rev => `
+                            <div class="p-2.5 rounded-lg bg-[#040814]/70 border border-white/5 text-[11px]">
+                                <div class="flex justify-between text-[10px] text-indigo-300 mb-0.5">
+                                    <span>『${escapeHtml(rev.book)}』</span>
+                                    <span class="text-slate-500">${rev.date}</span>
+                                </div>
+                                <p class="text-slate-200 font-serif">"${escapeHtml(rev.quote)}"</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            // 3. CERTIFICATION CARD
+            const c = state.cert;
+            const certPct = Math.min(100, Math.round((c.completedUnits / Math.max(1, c.totalUnits)) * 100));
+            const examDday = calculateDaysDiff(c.examDate);
+
+            document.getElementById('card-theme-cert').innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-xl bg-[#040814] border border-sky-300/30 flex items-center justify-center text-xl">🎓</div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h3 class="text-sm font-extrabold text-white">자격증 & 어학</h3>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-400/15 text-sky-200 border border-sky-300/30">학사모 별자리</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">${c.certName} · 시험일 <strong class="text-sky-300">D-${Math.max(0, examDday)}</strong></p>
+                        </div>
+                    </div>
+                    <button onclick="toggleThemeActive('cert')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border ${c.active ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                        ${c.active ? '활성 중' : '비활성'}
+                    </button>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-300">인강·회독 진도: <strong class="text-white">${c.completedUnits}</strong> / ${c.totalUnits}강</span>
+                        <span class="font-extrabold text-sky-300">${certPct}%</span>
+                    </div>
+                    <div class="w-full h-2 bg-[#040814] rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-sky-400 to-cyan-200 rounded-full transition-all duration-500" style="width:${certPct}%"></div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-1">
+                        <button onclick="adjustCertUnits(-1)" class="px-3 py-1 rounded-lg bg-[#040814] border border-slate-700 text-slate-300 text-xs font-bold">-1강</button>
+                        <button onclick="adjustCertUnits(1)" class="px-3 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/35 text-sky-200 text-xs font-bold">+1강 완료</button>
+                    </div>
+                </div>
+            `;
+
+            // 4. FINANCE CARD (황금 나침반 자리 - 목표 금액 모으기)
+            const fin = state.finance;
+            const currentAmt = Number(fin.currentAmount) || 0;
+            const targetAmt = Math.max(1, Number(fin.targetAmount) || 2000);
+            const finPct = Math.min(100, Math.round((currentAmt / targetAmt) * 100));
+            const remainAmt = Math.max(0, targetAmt - currentAmt);
+
+            document.getElementById('card-theme-finance').innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-xl bg-[#040814] border border-emerald-300/30 flex items-center justify-center text-xl">💰</div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h3 class="text-sm font-extrabold text-white">재테크 & 자산 형성</h3>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-400/15 text-emerald-200 border border-emerald-300/30">다이아몬드 별자리</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">전역 전 목표 금액 모으기 챌린지</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleThemeActive('finance')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border ${fin.active ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                        ${fin.active ? '활성 중' : '비활성'}
+                    </button>
+                </div>
+
+                <div class="p-3 rounded-xl bg-[#040814]/85 border border-emerald-400/25 grid grid-cols-2 gap-2">
+                    <div>
+                        <span class="text-[10px] text-slate-400 block">현재 모은 금액</span>
+                        <span class="text-base font-extrabold text-emerald-300">${currentAmt.toLocaleString()}만원</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] text-slate-400 block">목표까지 남은 금액</span>
+                        <span class="text-sm font-extrabold text-[#F6E08D]">${remainAmt > 0 ? remainAmt.toLocaleString() + '만원' : '목표 달성 🎉'}</span>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-300">목표 금액 달성률 (<strong class="text-white">${currentAmt.toLocaleString()}</strong> / ${targetAmt.toLocaleString()}만원)</span>
+                        <span class="font-extrabold text-emerald-300">${finPct}%</span>
+                    </div>
+                    <div class="w-full h-2 bg-[#040814] rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-emerald-400 to-teal-200 rounded-full transition-all duration-500" style="width:${finPct}%"></div>
+                    </div>
+                    <div class="flex items-center justify-between gap-1.5 pt-1">
+                        <div class="flex items-center gap-1">
+                            <span class="text-[10px] text-slate-400">목표:</span>
+                            <input type="number" id="fin-target-input" min="10" step="50" value="${targetAmt}" class="w-20 bg-[#040814] border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-amber-200 text-center focus:border-emerald-300 focus:outline-none">
+                            <span class="text-[10px] text-slate-400">만원</span>
+                            <button onclick="saveFinanceTarget()" class="px-2 py-1 rounded-lg bg-[#162952] text-amber-100 border border-amber-300/30 text-[10px] font-bold">설정</button>
+                        </div>
+                        <div class="flex gap-1">
+                            <button onclick="adjustFinanceAmount(-10)" class="px-2 py-1 rounded-lg bg-[#040814] border border-slate-700 text-slate-300 font-bold text-[11px]">-10</button>
+                            <button onclick="adjustFinanceAmount(10)" class="px-2 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/35 text-emerald-200 font-bold text-[11px]">+10만</button>
+                            <button onclick="adjustFinanceAmount(50)" class="px-2 py-1 rounded-lg bg-amber-400/20 border border-amber-300/35 text-[#F6E08D] font-bold text-[11px]">+50만</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // 5. DISCHARGE PREP · PERSONAL GOAL CARD (여명의 불사조 자리 - 마일스톤 체크 기반)
+            const dp = state.dischargePrep;
+            const milestones = dp.milestones || [];
+            const doneCount = milestones.filter(m => m.done).length;
+            const dpPct = Math.min(100, Math.round(progressMap.dischargePrep.ratio * 100));
+
+            document.getElementById('card-theme-dischargePrep').innerHTML = `
+                <div class="flex items-start justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-10 h-10 rounded-xl bg-[#040814] border border-rose-300/30 flex items-center justify-center text-xl">🚀</div>
+                        <div>
+                            <div class="flex items-center gap-1.5">
+                                <h3 class="text-sm font-extrabold text-white">전역 준비 · 개인 목표</h3>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-400/15 text-rose-200 border border-rose-300/30">종이비행기 별자리</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-0.5">마일스톤 체크리스트 완료율로 별자리를 채워보세요</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleThemeActive('dischargePrep')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border ${dp.active ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/30' : 'bg-slate-800 text-slate-400 border-slate-700'}">
+                        ${dp.active ? '활성 중' : '비활성'}
+                    </button>
+                </div>
+
+                <div class="flex gap-1.5">
+                    <input type="text" id="dp-goal-title-input" value="${dp.goalTitle}" placeholder="나의 전역 준비 핵심 테마명 입력..." class="flex-1 min-w-0 bg-[#040814]/90 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:border-rose-300 focus:outline-none">
+                    <button onclick="saveDischargePrepTitle()" class="px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-400/35 text-rose-100 text-[11px] font-bold shrink-0">목표명 저장</button>
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-300">마일스톤 달성 현황: <strong class="text-white text-sm">${doneCount}</strong> / ${milestones.length}개 완료</span>
+                        <span class="font-extrabold text-rose-300">${dpPct}%</span>
+                    </div>
+                    <div class="w-full h-2 bg-[#040814] rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-rose-400 via-amber-300 to-[#F6E08D] rounded-full transition-all duration-500" style="width:${dpPct}%"></div>
+                    </div>
+                </div>
+
+                <div class="space-y-2 pt-2 border-t border-white/10">
+                    <span class="text-[11px] font-bold text-slate-300 block">🎯 세부 마일스톤 체크리스트</span>
+                    <div class="space-y-1.5 max-h-40 overflow-y-auto">
+                        ${milestones.length === 0
+                            ? `<p class="text-[11px] text-slate-500 text-center py-2">전역 전 이루고 싶은 마일스톤을 아래에서 추가해 보세요.</p>`
+                            : milestones.map(m => `
+                            <div class="flex items-center justify-between px-2.5 py-2 rounded-lg bg-[#040814]/75 border border-white/5 text-xs">
+                                <button type="button" onclick="togglePrepMilestone(${m.id})" class="flex items-center gap-2 text-left flex-1 min-w-0">
+                                    <span class="w-4 h-4 rounded flex items-center justify-center text-[10px] shrink-0 ${m.done ? 'bg-rose-400 text-slate-950 font-extrabold' : 'bg-slate-800 border border-slate-600 text-transparent'}">✓</span>
+                                    <span class="truncate ${m.done ? 'line-through text-slate-500' : 'text-slate-200'}">${m.text}</span>
+                                </button>
+                                <button type="button" onclick="deletePrepMilestone(${m.id})" class="text-slate-600 hover:text-rose-400 text-xs ml-2">✕</button>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="flex gap-1.5">
+                        <input type="text" id="dp-milestone-input" placeholder="새 마일스톤 추가 (보안 키워드 차단)..." class="flex-1 min-w-0 bg-[#040814]/90 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:border-rose-300 focus:outline-none">
+                        <button type="button" onclick="addPrepMilestone()" class="px-3 py-1.5 rounded-xl bg-rose-500/25 border border-rose-400/35 text-rose-200 text-xs font-bold shrink-0">추가</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderCalendarTab() {
+            const monthLabel = `${calViewYear}.${String(calViewMonth + 1).padStart(2, '0')}`;
+            document.getElementById('cal-month-label').textContent = monthLabel;
+
+            const firstDay = new Date(calViewYear, calViewMonth, 1).getDay();
+            const daysInMonth = new Date(calViewYear, calViewMonth + 1, 0).getDate();
+            const todayStr = getTodayStr();
+
+            let cellsHtml = '';
+            for (let i = 0; i < firstDay; i++) {
+                cellsHtml += `<div class="h-11 rounded-xl bg-transparent"></div>`;
+            }
+
+            for (let d = 1; d <= daysInMonth; d++) {
+                const dateStr = `${calViewYear}-${String(calViewMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                const rec = state.dailyRecords[dateStr];
+                const taskCount = rec && rec.completedTasks ? rec.completedTasks.length : 0;
+                const hasReflection = rec && rec.reflection && rec.reflection.trim().length > 0;
+                const starScore = taskCount + (hasReflection ? 1 : 0);
+
+                let starBadge = '';
+                let bgStyle = 'bg-[#040814]/70 border-white/5 text-slate-400';
+
+                if (starScore >= 3) {
+                    starBadge = '<span class="text-[10px] text-[#F6E08D] leading-none">★</span>';
+                    bgStyle = 'bg-amber-400/20 border-amber-300/45 text-white shadow-inner';
+                } else if (starScore === 2) {
+                    starBadge = '<span class="text-[9px] text-amber-200 leading-none">✦✦</span>';
+                    bgStyle = 'bg-indigo-500/20 border-indigo-300/35 text-slate-100';
+                } else if (starScore === 1) {
+                    starBadge = '<span class="text-[9px] text-sky-300 leading-none">✦</span>';
+                    bgStyle = 'bg-sky-500/15 border-sky-400/25 text-slate-200';
+                }
+
+                const isSelected = dateStr === selectedCalDate;
+                const isToday = dateStr === todayStr;
+
+                cellsHtml += `
+                    <button type="button" onclick="selectCalendarDate('${dateStr}')" class="h-11 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition ${bgStyle} ${isSelected ? 'ring-2 ring-[#F6E08D]' : ''} ${isToday ? 'font-extrabold underline decoration-amber-300' : ''}">
+                        <span class="text-[11px] leading-none">${d}</span>
+                        ${starBadge || '<span class="h-2.5"></span>'}
+                    </button>
+                `;
+            }
+            document.getElementById('calendar-grid').innerHTML = cellsHtml;
+
+            const selRec = state.dailyRecords[selectedCalDate];
+            const detailBox = document.getElementById('calendar-day-detail');
+            if (selRec && ((selRec.completedTasks && selRec.completedTasks.length > 0) || selRec.reflection)) {
+                const tasksHtml = (selRec.completedTasks || []).map(t =>
+                    `<li class="text-[11px] text-slate-200 flex items-center gap-1.5"><span class="text-[#F6E08D]">✦</span>${t}</li>`
+                ).join('');
+                detailBox.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-[#F6E08D]">📅 ${selectedCalDate} 별빛 기록</span>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">누적 정비 ${selRec.minutes || 0}분</span>
+                    </div>
+                    ${tasksHtml ? `<ul class="space-y-1 pt-1">${tasksHtml}</ul>` : ''}
+                    ${selRec.reflection ? `<p class="text-xs font-serif text-amber-100/95 bg-[#0B152C]/80 p-2.5 rounded-lg border border-amber-300/20 mt-1.5">"${selRec.reflection}"</p>` : ''}
+                `;
+            } else {
+                detailBox.innerHTML = `
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-300">📅 ${selectedCalDate}</span>
+                        <span class="text-[10px] text-slate-500">기록된 별빛 없음</span>
+                    </div>
+                    <p class="text-[11px] text-slate-400">이날은 휴식을 취했거나 아직 개인정비 기록이 없습니다.</p>
+                `;
+            }
+
+            const ddayList = document.getElementById('dday-list');
+            ddayList.innerHTML = state.ddays.map(d => {
+                const diff = calculateDaysDiff(d.date);
+                const badge = diff > 0 ? `D-${diff}` : (diff === 0 ? 'D-Day!' : `D+${Math.abs(diff)}`);
+                return `
+                <div class="bg-[#040814]/85 border border-white/10 rounded-xl p-3.5 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold text-white">${d.title}</span>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-sky-500/15 text-sky-300 border border-sky-400/30">${badge}</span>
+                            <button onclick="deleteDday(${d.id})" class="text-slate-600 hover:text-rose-400 text-xs">✕</button>
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400">📅 예정일: ${d.date}</p>
+                    ${d.challenge ? `
+                        <div onclick="toggleDdayChallenge(${d.id})" class="cursor-pointer text-[11px] px-2.5 py-1.5 rounded-lg border flex items-center justify-between transition ${d.challengeDone ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 line-through' : 'bg-[#162952]/70 border-blue-400/25 text-blue-100'}">
+                            <span>🎯 미니 챌린지: ${d.challenge}</span>
+                            <span class="font-bold ml-2 shrink-0">${d.challengeDone ? '달성!' : '체크'}</span>
+                        </div>
+                    ` : ''}
+                    ${d.reward ? `<p class="text-[11px] text-[#F6E08D] bg-amber-400/10 px-2.5 py-1.5 rounded-lg border border-amber-300/25">🎁 자기 보상: ${d.reward}</p>` : ''}
+                </div>
+                `;
+            }).join('');
+        }
+
+        function renderSettingsTab() {
+            document.getElementById('setting-enlistment').value = state.enlistmentDate;
+            document.getElementById('setting-discharge').value = state.dischargeDate;
+            const curRate = Math.round(getTargetServiceRate());
+            document.getElementById('preview-rate-slider').value = curRate;
+            document.getElementById('slider-rate-label').textContent = curRate + '%';
+
+            const dm = state.defaultMaintenance || { weekdayHours: 2, weekendHours: 4 };
+            const wkEl = document.getElementById('setting-weekday-hours');
+            const weEl = document.getElementById('setting-weekend-hours');
+            const sumEl = document.getElementById('setting-maint-summary');
+            if (wkEl) wkEl.value = String(dm.weekdayHours);
+            if (weEl) weEl.value = String(dm.weekendHours);
+            if (sumEl) {
+                const isWknd = isTodayWeekend();
+                sumEl.textContent = isWknd
+                    ? `✨ 오늘은 주말이므로 기본 개인정비 ${dm.weekendHours}시간(13:00 시작)이 자동 적용됩니다.`
+                    : `✨ 오늘은 주중이므로 기본 개인정비 ${dm.weekdayHours}시간(18:00 시작)이 자동 적용됩니다.`;
+            }
+        }
+
+        // =====================================================================
+        // 6. INTERACTIVE EVENT HANDLERS
+        // =====================================================================
+        function switchTab(tabName) {
+            ['today', 'themes', 'calendar', 'settings'].forEach(t => {
+                document.getElementById(`tab-${t}`).classList.add('hidden');
+                const btn = document.getElementById(`nav-${t}`);
+                btn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 transition';
+            });
+            document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabName}`);
+            activeBtn.className = 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[#F6E08D] bg-amber-400/15 transition';
+
+            if (tabName === 'today') {
+                triggerTimelapse();
+            }
+        }
+
+        function jumpToTheme(themeKey) {
+            switchTab('themes');
+            const targetCard = document.getElementById(`card-theme-${themeKey}`);
+            if (targetCard) {
+                setTimeout(() => {
+                    targetCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    targetCard.classList.add('ring-2', 'ring-[#F6E08D]', 'transition-all');
+                    setTimeout(() => {
+                        targetCard.classList.remove('ring-2', 'ring-[#F6E08D]');
+                    }, 1600);
+                }, 80);
+            }
+        }
+
+        function toggleNightVision() {
+            state.nightVisionMode = !state.nightVisionMode;
+            saveState();
+            showToast(
+                state.nightVisionMode
+                    ? '🌙 밤하늘 투시 모드 ON: 은하수와 발광 별자리를 감상하세요.'
+                    : '🌅 현재 복무율 하늘 모드로 복귀했습니다.',
+                state.nightVisionMode ? '🌙' : '🌅'
+            );
+        }
+
+        function setCondition(cond) {
+            state.condition = cond;
+            saveState();
+        }
+
+        function toggleBlockDone(id) {
+            const block = state.todayBlocks.find(b => b.id === id);
+            if (!block) return;
+
+            block.done = !block.done;
+            const todayStr = getTodayStr();
+            if (!state.dailyRecords[todayStr]) {
+                state.dailyRecords[todayStr] = { minutes: 0, completedTasks: [], reflection: '' };
+            }
+            const rec = state.dailyRecords[todayStr];
+
+            if (block.done) {
+                rec.minutes = (rec.minutes || 0) + block.mins;
+                if (!rec.completedTasks.includes(block.title)) {
+                    rec.completedTasks.push(block.title);
+                }
+                launchShootingStar(block.themeId);
+                showToast('정비 완료! 별꽃에서 별빛이 날아올라 별자리와 달력에 기록되었습니다 ✨', '🌠');
+            } else {
+                rec.minutes = Math.max(0, (rec.minutes || 0) - block.mins);
+                rec.completedTasks = rec.completedTasks.filter(t => t !== block.title);
+            }
+            saveState();
+        }
+
+        function deleteBlock(id) {
+            state.todayBlocks = state.todayBlocks.filter(b => b.id !== id);
+            saveState();
+        }
+
+        function generateSmartRoutine() {
+            const hours = parseFloat(document.getElementById('avail-time').value) || getEffectiveTodayHours();
+            const cond = state.condition;
+            const count = hours <= 1.2 ? 1 : (hours <= 2.2 ? 2 : (hours <= 3.5 ? 3 : (hours <= 5 ? 4 : 5)));
+            const mins = cond === '하' ? 35 : (cond === '상' ? 55 : 50);
+
+            const candidateThemes = [];
+            if (state.fitness.active) {
+                const milEval = getOverallMilitaryGrade(state.fitness.militaryTest);
+                candidateThemes.push({ id: 'fitness', title: `체력 단련 (군 체력 ${milEval.label} · 3대 ${state.fitness.squat + state.fitness.bench + state.fitness.deadlift}kg 루틴)` });
+            }
+            if (state.cert.active) candidateThemes.push({ id: 'cert', title: `${state.cert.certName} (${state.cert.completedUnits + 1}강) 핵심 정리` });
+            if (state.reading.active) {
+                const firstBook = (state.reading.activeBooks && state.reading.activeBooks[0])
+                    ? state.reading.activeBooks[0].title
+                    : '집중 독서';
+                candidateThemes.push({ id: 'reading', title: `『${firstBook}』 30페이지 정독 및 메모` });
+            }
+            if (state.finance.active) candidateThemes.push({ id: 'finance', title: '이번 달 저축 목표 점검 및 소비 예산 정리' });
+            if (state.dischargePrep.active) {
+                const nextMs = (state.dischargePrep.milestones || []).find(m => !m.done);
+                const prepTitle = nextMs ? `[전역준비] ${nextMs.text}` : `[전역준비] ${state.dischargePrep.goalTitle} 점검`;
+                candidateThemes.push({ id: 'dischargePrep', title: prepTitle });
+            }
+
+            const pool = candidateThemes.length > 0 ? candidateThemes : [
+                { id: 'fitness', title: '전신 근력 및 코어 트레이닝' },
+                { id: 'reading', title: '연등 집중 독서 및 한 줄 서평' }
+            ];
+
+            const generated = [];
+            let curMinTotal = isTodayWeekend() ? 13 * 60 : 18 * 60;
+            for (let i = 0; i < count; i++) {
+                const item = pool[i % pool.length];
+                const sH = String(Math.floor(curMinTotal / 60)).padStart(2, '0');
+                const sM = String(curMinTotal % 60).padStart(2, '0');
+                const endTotal = curMinTotal + mins;
+                const eH = String(Math.floor(endTotal / 60)).padStart(2, '0');
+                const eM = String(endTotal % 60).padStart(2, '0');
+
+                generated.push({
+                    id: Date.now() + i,
+                    time: `${sH}:${sM} - ${eH}:${eM}`,
+                    themeId: item.id,
+                    title: item.title + (cond === '하' ? ' (가벼운 회복 강도)' : ''),
+                    mins: mins,
+                    done: false
+                });
+                curMinTotal = endTotal + 10;
+            }
+
+            state.todayBlocks = generated;
+            saveState();
+            showToast(`컨디션(${cond}) · ${hours}시간(${isTodayWeekend() ? '주말' : '주중'}) 맞춤 루틴이 배분되었습니다!`, '✨');
+        }
+
+        function onTodayAvailTimeChange(val) {
+            state.todayAvailOverride = parseFloat(val);
+            saveState();
+        }
+
+        function saveDefaultMaintenance() {
+            const wk = parseFloat(document.getElementById('setting-weekday-hours').value) || 2;
+            const we = parseFloat(document.getElementById('setting-weekend-hours').value) || 4;
+            state.defaultMaintenance = { weekdayHours: wk, weekendHours: we };
+            state.todayAvailOverride = null;
+            saveState();
+            showToast(`기본 개인정비 시간 저장 완료 (주중 ${wk}h / 주말 ${we}h)`, '⏰');
+        }
+
+        function addCustomTask() {
+            const input = document.getElementById('new-task-input');
+            const themeId = document.getElementById('new-task-theme').value;
+            const mins = parseInt(document.getElementById('new-task-mins').value, 10) || 45;
+            const warning = document.getElementById('task-security-warning');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const badWord = detectSecurityKeyword(text);
+            if (badWord) {
+                document.getElementById('task-detected-word').textContent = badWord;
+                warning.classList.remove('hidden');
+                return;
+            }
+            warning.classList.add('hidden');
+
+            state.todayBlocks.push({
+                id: Date.now(),
+                time: '자유 정비',
+                themeId,
+                title: text,
+                mins,
+                done: false
+            });
+            input.value = '';
+            saveState();
+            showToast('개인정비 타임블록이 추가되었습니다.');
+        }
+
+        document.getElementById('new-task-input').addEventListener('input', e => {
+            const bad = detectSecurityKeyword(e.target.value);
+            const box = document.getElementById('task-security-warning');
+            if (bad) {
+                document.getElementById('task-detected-word').textContent = bad;
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        });
+
+        document.getElementById('reflection-input').addEventListener('input', e => {
+            const bad = detectSecurityKeyword(e.target.value);
+            const box = document.getElementById('log-security-warning');
+            if (bad) {
+                document.getElementById('log-detected-word').textContent = bad;
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        });
+
+        function saveReflectionLog() {
+            const input = document.getElementById('reflection-input');
+            const warning = document.getElementById('log-security-warning');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const bad = detectSecurityKeyword(text);
+            if (bad) {
+                document.getElementById('log-detected-word').textContent = bad;
+                warning.classList.remove('hidden');
+                return;
+            }
+            warning.classList.add('hidden');
+
+            const todayStr = getTodayStr();
+            if (!state.dailyRecords[todayStr]) {
+                state.dailyRecords[todayStr] = { minutes: 0, completedTasks: [], reflection: '' };
+            }
+            state.dailyRecords[todayStr].reflection = text;
+            input.value = '';
+            saveState();
+            showToast('별빛 기록지와 달력에 오늘의 회고가 저장되었습니다!', '🕯️');
+        }
+
+        function generateAiWeeklyReview() {
+            const recentKeys = Object.keys(state.dailyRecords).sort().slice(-7);
+            const totalRecentMins = recentKeys.reduce((acc, k) => acc + (state.dailyRecords[k].minutes || 0), 0);
+            const activeDayCount = recentKeys.filter(k => (state.dailyRecords[k].minutes || 0) > 0).length;
+            const big3 = state.fitness.squat + state.fitness.bench + state.fitness.deadlift;
+            const certPct = Math.round((state.cert.completedUnits / Math.max(1, state.cert.totalUnits)) * 100);
+            const growthPct = getOverallGrowthRate().toFixed(1);
+            const progressMap = getThemeProgressMap();
+
+            const weakestTheme = [
+                { name: '체력 단련(헤라클레스 자리)', r: progressMap.fitness.ratio },
+                { name: '독서(지혜의 올빼미 자리)', r: progressMap.reading.ratio },
+                { name: '자격증(북극성 자리)', r: progressMap.cert.ratio },
+                { name: '재테크·자산 형성(황금 나침반)', r: progressMap.finance.ratio },
+                { name: `전역 준비(${state.dischargePrep.goalTitle})`, r: progressMap.dischargePrep.ratio }
+            ].sort((a, b) => a.r - b.r)[0];
+
+            const reportText = `최근 7일간 총 ${activeDayCount}일 동안 ${totalRecentMins}분(${(totalRecentMins / 60).toFixed(1)}시간)의 개인정비 시간을 알차게 축적하셨습니다! 현재 5대 별자리 전체 목표 달성률은 ${growthPct}%로, 3대 중량 ${big3}kg 달성과 ${state.cert.certName} 진도 ${certPct}%가 안정적으로 상승 중입니다. 다음 주에는 상대적으로 진도율이 낮은 '${weakestTheme.name}' 블록을 평일 연등 시간에 35분씩 2회만 우선 배치해 보세요. 밤하늘의 별자리가 한층 더 선명해질 것입니다!`;
+
+            document.getElementById('ai-weekly-report-text').textContent = reportText;
+            document.getElementById('ai-weekly-report-box').classList.remove('hidden');
+            showToast('AI 비서가 최근 7일 기록을 분석해 리포트를 작성했습니다.', '🤖');
+        }
+
+        // --- Theme Tracking Handlers ---
+        function toggleThemeActive(themeKey) {
+            state[themeKey].active = !state[themeKey].active;
+            saveState();
+        }
+
+        function adjustLift(liftKey, delta) {
+            state.fitness[liftKey] = Math.max(0, state.fitness[liftKey] + delta);
+            const newTotal = state.fitness.squat + state.fitness.bench + state.fitness.deadlift;
+            const hist = state.fitness.history;
+            if (hist.length > 0) {
+                hist[hist.length - 1].total = newTotal;
+            }
+            if (delta > 0) {
+                launchShootingStar('fitness');
+                showToast(`💪 3대 중량 합계 ${newTotal}kg 달성! 아령 별자리가 빛납니다.`, '⭐');
+            }
+            saveState();
+        }
+
+        function setFitnessViewMode(mode) {
+            state.fitness.viewMode = mode;
+            saveState();
+        }
+
+        function setMilitaryChartMetric(metric) {
+            state.fitness.militaryMetric = metric;
+            saveState();
+        }
+
+        function adjustMilitaryMetric(field, delta) {
+            const mt = state.fitness.militaryTest;
+            if (field === 'runSec') {
+                mt.runSec = Math.max(540, Math.min(1500, (Number(mt.runSec) || 750) + delta));
+                state.fitness.runRecord = formatRunSec(mt.runSec);
+            } else {
+                mt[field] = Math.max(0, (Number(mt[field]) || 0) + delta);
+            }
+            if (mt.history && mt.history.length > 0) {
+                const latest = mt.history[mt.history.length - 1];
+                latest.pushups = mt.pushups;
+                latest.situps = mt.situps;
+                latest.runSec = mt.runSec;
+            }
+            const isImproved = (field === 'runSec' && delta < 0) || (field !== 'runSec' && delta > 0);
+            if (isImproved) {
+                launchShootingStar('fitness');
+                const evalRes = getOverallMilitaryGrade(mt);
+                showToast(`🎖️ 체력 기록 갱신! 현재 종합 등급: ${evalRes.label}`, '⭐');
+            }
+            saveState();
+        }
+
+        function saveMilitaryRunInputs() {
+            const m = parseInt(document.getElementById('mil-run-min').value, 10);
+            const s = parseInt(document.getElementById('mil-run-sec').value, 10);
+            if (isNaN(m) || isNaN(s) || m < 8 || m > 25 || s < 0 || s > 59) {
+                showToast('3km 기록을 올바른 분(8~25)·초(0~59)로 입력해 주세요.', '⚠️');
+                return;
+            }
+            const totalSec = m * 60 + s;
+            const mt = state.fitness.militaryTest;
+            const prev = mt.runSec;
+            mt.runSec = totalSec;
+            state.fitness.runRecord = formatRunSec(totalSec);
+            if (mt.history && mt.history.length > 0) {
+                mt.history[mt.history.length - 1].runSec = totalSec;
+            }
+            if (totalSec < prev) {
+                launchShootingStar('fitness');
+            }
+            saveState();
+            showToast(`🏃 3km 기록이 ${formatRunSec(totalSec)}(${getRunGrade(totalSec).label})으로 반영되었습니다!`, '✨');
+        }
+
+        function snapshotMilitaryHistory() {
+            const mt = state.fitness.militaryTest;
+            const d = new Date();
+            const label = `${d.getMonth() + 1}/${d.getDate()}`;
+            if (!Array.isArray(mt.history)) mt.history = [];
+            if (mt.history.length > 0 && mt.history[mt.history.length - 1].label === '현재') {
+                mt.history[mt.history.length - 1].label = label;
+            }
+            mt.history.push({
+                label: '현재',
+                pushups: mt.pushups,
+                situps: mt.situps,
+                runSec: mt.runSec
+            });
+            if (mt.history.length > 6) {
+                mt.history = mt.history.slice(-6);
+            }
+            launchShootingStar('fitness');
+            saveState();
+            showToast('📈 오늘의 군 체력검정 측정 기록이 추이 그래프에 추가되었습니다!', '🎖️');
+        }
+
+        function addActiveBook() {
+            const titleEl = document.getElementById('new-book-title-input');
+            const pagesEl = document.getElementById('new-book-pages-input');
+            const title = titleEl.value.trim();
+            const totalPages = Math.max(10, parseInt(pagesEl.value, 10) || 300);
+            if (!title) {
+                showToast('추가할 책 제목을 입력해 주세요.', '⚠️');
+                return;
+            }
+            const bad = detectSecurityKeyword(title);
+            if (bad) {
+                showToast(`보안 키워드(${bad})가 감지되어 차단되었습니다.`, '🛡️');
+                return;
+            }
+            if (!Array.isArray(state.reading.activeBooks)) state.reading.activeBooks = [];
+            state.reading.activeBooks.push({
+                id: Date.now(),
+                title,
+                currentPage: 0,
+                totalPages
+            });
+            titleEl.value = '';
+            saveState();
+            showToast(`📚 『${title}』이(가) 읽는 책 목록에 추가되었습니다!`, '✨');
+        }
+
+        function updateBookPages(bookId, deltaPages) {
+            const book = (state.reading.activeBooks || []).find(b => b.id === bookId);
+            if (!book) return;
+            book.currentPage = Math.max(0, Math.min(book.totalPages, book.currentPage + deltaPages));
+            if (deltaPages > 0) {
+                launchShootingStar('reading');
+                showToast(`📚 『${book.title}』 ${book.currentPage}/${book.totalPages}p 기록!`, '✨');
+            }
+            saveState();
+        }
+
+        function completeActiveBook(bookId) {
+            const books = state.reading.activeBooks || [];
+            const book = books.find(b => b.id === bookId);
+            if (!book) return;
+            state.reading.booksCompleted += 1;
+            state.reading.activeBooks = books.filter(b => b.id !== bookId);
+            launchShootingStar('reading');
+            saveState();
+            showToast(`🎉 『${book.title}』 완독! 누적 ${state.reading.booksCompleted}권을 달성했습니다!`, '📚');
+        }
+
+        function deleteActiveBook(bookId) {
+            state.reading.activeBooks = (state.reading.activeBooks || []).filter(b => b.id !== bookId);
+            saveState();
+            showToast('읽는 책 목록에서 제거되었습니다.');
+        }
+
+        function addBookReview() {
+            const input = document.getElementById('book-review-input');
+            const selectEl = document.getElementById('book-review-book-select');
+            const text = input.value.trim();
+            if (!text) return;
+            const bad = detectSecurityKeyword(text);
+            if (bad) {
+                showToast(`보안 키워드(${bad})가 감지되어 차단되었습니다.`, '🛡️');
+                return;
+            }
+            const selectedTitle = selectEl && selectEl.value
+                ? selectEl.value.split('(')[0].trim()
+                : '독서 기록';
+            state.reading.reviews.unshift({
+                id: Date.now(),
+                book: selectedTitle,
+                date: getTodayStr(),
+                quote: text
+            });
+            input.value = '';
+            saveState();
+            showToast('한 줄 서평 아카이브에 저장되었습니다.', '📖');
+        }
+
+        function adjustCertUnits(delta) {
+            const c = state.cert;
+            c.completedUnits = Math.max(0, Math.min(c.totalUnits, c.completedUnits + delta));
+            if (delta > 0) {
+                launchShootingStar('cert');
+                showToast(`🎓 ${c.certName} 진도가 올라 북극성 자리가 밝아졌습니다!`, '⭐');
+            }
+            saveState();
+        }
+
+        function adjustFinanceAmount(delta) {
+            const fin = state.finance;
+            fin.currentAmount = Math.max(0, (Number(fin.currentAmount) || 0) + delta);
+            if (delta > 0) {
+                launchShootingStar('finance');
+                showToast(`💰 저축액 +${delta}만원 반영! 현재 ${fin.currentAmount.toLocaleString()}만원 달성`, '✨');
+            }
+            saveState();
+        }
+
+        function saveFinanceTarget() {
+            const input = document.getElementById('fin-target-input');
+            const val = parseInt(input.value, 10);
+            if (!val || val < 10) {
+                showToast('목표 금액은 10만원 이상으로 설정해 주세요.', '⚠️');
+                return;
+            }
+            state.finance.targetAmount = val;
+            saveState();
+            showToast(`💰 전역 전 목표 금액이 ${val.toLocaleString()}만원으로 설정되었습니다!`, '🧭');
+        }
+
+        function saveDischargePrepTitle() {
+            const titleEl = document.getElementById('dp-goal-title-input');
+            const newTitle = titleEl.value.trim();
+            if (!newTitle) return;
+
+            const bad = detectSecurityKeyword(newTitle);
+            if (bad) {
+                showToast(`보안 키워드(${bad})가 감지되어 저장이 차단되었습니다.`, '🛡️');
+                return;
+            }
+
+            state.dischargePrep.goalTitle = newTitle;
+            saveState();
+            showToast('🚀 전역 준비 개인 목표명이 저장되었습니다!', '✨');
+        }
+
+        function addPrepMilestone() {
+            const input = document.getElementById('dp-milestone-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const bad = detectSecurityKeyword(text);
+            if (bad) {
+                showToast(`보안 키워드(${bad})가 감지되어 차단되었습니다.`, '🛡️');
+                return;
+            }
+
+            if (!state.dischargePrep.milestones) state.dischargePrep.milestones = [];
+            state.dischargePrep.milestones.push({
+                id: Date.now(),
+                text,
+                done: false
+            });
+            input.value = '';
+            saveState();
+            showToast('세부 마일스톤이 추가되었습니다.', '🎯');
+        }
+
+        function togglePrepMilestone(id) {
+            const item = (state.dischargePrep.milestones || []).find(m => m.id === id);
+            if (!item) return;
+            item.done = !item.done;
+            if (item.done) {
+                launchShootingStar('dischargePrep');
+                showToast('🎯 전역 준비 마일스톤 달성! 불사조 별자리에 별빛이 더해졌습니다.', '✨');
+            }
+            saveState();
+        }
+
+        function deletePrepMilestone(id) {
+            state.dischargePrep.milestones = (state.dischargePrep.milestones || []).filter(m => m.id !== id);
+            saveState();
+        }
+
+        // --- Calendar & D-Day Handlers ---
+        function changeCalendarMonth(delta) {
+            calViewMonth += delta;
+            if (calViewMonth < 0) {
+                calViewMonth = 11;
+                calViewYear -= 1;
+            } else if (calViewMonth > 11) {
+                calViewMonth = 0;
+                calViewYear += 1;
+            }
+            renderCalendarTab();
+        }
+
+        function selectCalendarDate(dateStr) {
+            selectedCalDate = dateStr;
+            renderCalendarTab();
+        }
+
+        function openAddDdayModal() {
+            document.getElementById('dday-title-input').value = '';
+            document.getElementById('dday-date-input').value = getOffsetDateStr(20);
+            document.getElementById('dday-challenge-input').value = '';
+            document.getElementById('dday-reward-input').value = '';
+            document.getElementById('dday-warning').classList.add('hidden');
+            document.getElementById('dday-modal').classList.remove('hidden');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function addPersonalDday() {
+            const title = document.getElementById('dday-title-input').value.trim();
+            const date = document.getElementById('dday-date-input').value;
+            const challenge = document.getElementById('dday-challenge-input').value.trim();
+            const reward = document.getElementById('dday-reward-input').value.trim();
+            const warning = document.getElementById('dday-warning');
+
+            if (!title || !date) return;
+            const bad = detectSecurityKeyword(title) || detectSecurityKeyword(challenge) || detectSecurityKeyword(reward);
+            if (bad) {
+                document.getElementById('dday-detected-word').textContent = bad;
+                warning.classList.remove('hidden');
+                return;
+            }
+            warning.classList.add('hidden');
+
+            state.ddays.push({ id: Date.now(), title, date, challenge, reward, challengeDone: false });
+            saveState();
+            closeModal('dday-modal');
+            showToast('개인 일정 및 휴가 챌린지가 등록되었습니다.', '✈️');
+        }
+
+        function toggleDdayChallenge(id) {
+            const item = state.ddays.find(d => d.id === id);
+            if (!item) return;
+            item.challengeDone = !item.challengeDone;
+            saveState();
+            if (item.challengeDone) {
+                showToast('🎉 휴가 전 미니 챌린지 달성! 자기 보상을 누릴 자격이 충분합니다.', '🎁');
+            }
+        }
+
+        function deleteDday(id) {
+            state.ddays = state.ddays.filter(d => d.id !== id);
+            saveState();
+        }
+
+        // --- Settings & JSON Backup Handlers ---
+        function onDateInputChange() {
+            const enlist = document.getElementById('setting-enlistment').value;
+            const discharge = document.getElementById('setting-discharge').value;
+            if (enlist && discharge) {
+                state.enlistmentDate = enlist;
+                state.dischargeDate = discharge;
+                state.overrideServiceRate = null;
+                saveState();
+                triggerTimelapse();
+            }
+        }
+
+        function onPreviewSliderChange(val) {
+            const num = Number(val);
+            document.getElementById('slider-rate-label').textContent = num + '%';
+            state.overrideServiceRate = num;
+            state.nightVisionMode = false;
+            animState.isPlaying = false;
+            animState.displayedRate = num;
+            saveState();
+        }
+
+        function resetToActualDates() {
+            state.overrideServiceRate = null;
+            saveState();
+            triggerTimelapse();
+            showToast('실제 입대·전역일 기준 복무율로 복원되었습니다.', '🌅');
+        }
+
+        function exportBackupJson() {
+            try {
+                const payload = {
+                    app: 'Milli-Log',
+                    version: '1.0',
+                    exportedAt: new Date().toISOString(),
+                    data: state
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `milli-log-backup-${getTodayStr()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('백업 파일(.json) 다운로드가 시작되었습니다.', '💾');
+            } catch (e) {
+                showToast('백업 내보내기 중 오류가 발생했습니다.', '⚠️');
+            }
+        }
+
+        function importBackupJson(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    const restored = parsed.data ? parsed.data : parsed;
+                    if (!restored.fitness || !restored.reading) {
+                        throw new Error('Invalid Milli-Log format');
+                    }
+                    state = normalizeLoadedState(restored);
+                    saveState();
+                    triggerTimelapse();
+                    showToast('백업 파일에서 모든 군 생활 기록이 복원되었습니다!', '✨');
+                } catch (err) {
+                    showToast('올바른 밀리-로그 JSON 백업 파일이 아닙니다.', '⚠️');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function openResetConfirmModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+        }
+
+        function executeFullReset() {
+            state = getInitialState();
+            saveState();
+            closeModal('reset-modal');
+            triggerTimelapse();
+            showToast('초기 샘플 데이터로 복원되었습니다.');
+        }
+
+        // =====================================================================
+        // 7. INITIALIZATION
+        // =====================================================================
+        window.addEventListener('resize', resizeCanvas);
+        window.onload = function() {
+            resizeCanvas();
+            renderAll();
+            triggerTimelapse();
+            requestAnimationFrame(drawSkyFrame);
+        };
+    </script>
+</body>
+</html>
