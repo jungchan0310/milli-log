@@ -1,0 +1,12 @@
+{
+  "name": "밀리-로그 (Milli-Log) — 별빛 행군에서 여명의 아침까지",
+  "short_name": "밀리-로그",
+  "description": "군 생활 개인정비 시간관리 & 성장 비서 (Local-First PWA)",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#040814",
+  "theme_color": "#040814",
+  "icons": []
+}
