@@ -1,12 +1,13 @@
-/* Milli-Log v2.0 Service Worker (Offline-Ready PWA) */
-const CACHE_NAME = 'milli-log-v2.0.0';
+/* Milli-Log v2.0.2 Service Worker (Offline-Ready PWA, bypasses /api/) */
+const CACHE_NAME = 'milli-log-v2.0.2';
 const CORE_ASSETS = [
   './',
   './index.html',
   './skyCanvas.js',
   './aiService.js',
   './app.js',
-  './manifest.json'
+  './manifest.json',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
