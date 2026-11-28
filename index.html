@@ -1121,7 +1121,37 @@
         </div>
         <div id="api-test-result" class="text-xs mt-8" style="display:none;"></div>
       </div>
+<!-- App Install & Share QR -->
+      <div class="card" id="card-install-share">
+        <div class="card-head">
+          <h2 class="card-title">📲 앱 설치 &amp; 친구 공유</h2>
+          <span id="pwa-install-badge" class="text-xs">웹 브라우저</span>
+        </div>
 
+        <!-- 안드로이드 원클릭 설치 버튼 (지원 시 자동 노출) -->
+        <button id="btn-pwa-install" class="btn btn-primary btn-full" style="display:none; margin-bottom:10px;">
+          ⬇️ 밀리-로그 앱 바로 설치하기
+        </button>
+
+        <!-- 이미 설치됨 / 아이폰 / 카톡 인앱 브라우저 안내 -->
+        <div id="pwa-install-guide" class="text-xs" style="background:rgba(7,13,28,0.75); border:1px solid var(--border); border-radius:10px; padding:10px; line-height:1.6; margin-bottom:12px;">
+          브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 눌러 앱처럼 설치할 수 있습니다.
+        </div>
+
+        <!-- 친구 공유용 QR 코드 & 링크 복사 -->
+        <div style="text-align:center; padding:12px; border-radius:12px; background:rgba(7,13,28,0.75); border:1px solid var(--border);">
+          <div style="display:inline-block; padding:10px; background:#ffffff; border-radius:12px; margin-bottom:8px;">
+            <img id="share-qr-img" alt="밀리-로그 접속 QR 코드" width="148" height="148" style="display:block; border-radius:4px;" />
+          </div>
+          <div class="text-xs" style="margin-bottom:10px;">
+            친구 폰 카메라로 QR을 찍으면 바로 접속할 수 있습니다.
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button id="btn-copy-url" class="btn btn-sm btn-gold" type="button">🔗 링크 복사</button>
+            <button id="btn-native-share" class="btn btn-sm" type="button">📤 공유하기</button>
+          </div>
+        </div>
+      </div>
       <!-- Backup & Restore -->
       <div class="card">
         <div class="card-head">
@@ -1194,5 +1224,111 @@
   <script src="./aiService.js"></script>
   <script src="./skyCanvas.js"></script>
   <script src="./app.js"></script>
+  <script>
+    (function () {
+      const APP_URL = (location.origin && location.origin.startsWith('http'))
+        ? location.origin
+        : 'https://milli-log.vercel.app';
+
+      const btnInstall = document.getElementById('btn-pwa-install');
+      const guideEl = document.getElementById('pwa-install-guide');
+      const badgeEl = document.getElementById('pwa-install-badge');
+      const qrImg = document.getElementById('share-qr-img');
+      const btnCopy = document.getElementById('btn-copy-url');
+      const btnShare = document.getElementById('btn-native-share');
+
+      // 1. QR 코드 자동 생성
+      if (qrImg) {
+        qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(APP_URL);
+      }
+
+      // 2. 기기·브라우저 환경 감지
+      const ua = navigator.userAgent || '';
+      const isIOS = /iPhone|iPad|iPod/i.test(ua);
+      const isInApp = /KAKAOTALK|Instagram|NAVER|FBAN|FBAV|Line/i.test(ua);
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+      if (isStandalone) {
+        if (badgeEl) badgeEl.textContent = '✓ 앱 설치됨';
+        if (guideEl) guideEl.innerHTML = '✅ 이미 <strong>홈 화면 앱</strong>으로 설치되어 실행 중입니다.';
+      } else if (isInApp) {
+        if (badgeEl) badgeEl.textContent = '인앱 브라우저';
+        if (guideEl) {
+          guideEl.innerHTML = '⚠️ 카톡·인스타 내부 브라우저에서는 설치가 제한됩니다.<br>우측 하단 <strong>··· → 다른 브라우저(Chrome / Safari)로 열기</strong> 후 설치하세요.';
+        }
+      } else if (isIOS) {
+        if (badgeEl) badgeEl.textContent = 'iOS Safari';
+        if (guideEl) {
+          guideEl.innerHTML = '🍎 <strong>아이폰 설치 방법</strong><br>1. Safari 하단 <strong>공유 버튼(⎋)</strong> 터치<br>2. 아래로 내려 <strong>[홈 화면에 추가]</strong> 선택';
+        }
+      } else {
+        if (badgeEl) badgeEl.textContent = 'Android / PC';
+        if (guideEl) {
+          guideEl.innerHTML = '🤖 설치 버튼이 보이지 않으면 크롬 우측 상단 <strong>⋮ 메뉴 → 앱 설치(홈 화면에 추가)</strong>를 눌러주세요.';
+        }
+      }
+
+      // 3. 안드로이드·PC 원클릭 설치 이벤트
+      let deferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (!isStandalone && btnInstall) {
+          btnInstall.style.display = 'inline-flex';
+          if (guideEl) {
+            guideEl.innerHTML = '✨ 위 버튼을 누르면 스토어처럼 <strong>원클릭으로 바로 설치</strong>됩니다.';
+          }
+        }
+      });
+
+      if (btnInstall) {
+        btnInstall.addEventListener('click', async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          if (outcome === 'accepted') {
+            btnInstall.style.display = 'none';
+            if (badgeEl) badgeEl.textContent = '✓ 설치 완료';
+            if (guideEl) guideEl.innerHTML = '🎉 설치가 시작되었습니다! 잠시 후 홈 화면에서 <strong>밀리-로그</strong>를 확인하세요.';
+          }
+          deferredPrompt = null;
+        });
+      }
+
+      window.addEventListener('appinstalled', () => {
+        if (btnInstall) btnInstall.style.display = 'none';
+        if (badgeEl) badgeEl.textContent = '✓ 앱 설치됨';
+      });
+
+      // 4. 링크 복사 & 기본 공유하기
+      if (btnCopy) {
+        btnCopy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(APP_URL);
+            btnCopy.textContent = '✓ 복사 완료!';
+            setTimeout(() => { btnCopy.textContent = '🔗 링크 복사'; }, 1800);
+          } catch (err) {
+            prompt('아래 주소를 복사해 친구에게 보내세요:', APP_URL);
+          }
+        });
+      }
+
+      if (btnShare) {
+        btnShare.addEventListener('click', async () => {
+          if (navigator.share) {
+            try {
+              await navigator.share({
+                title: '밀리-로그 (Milli-Log)',
+                text: '별빛 행군에서 여명의 아침까지 — 개인정비 시간관리 & 성장 비서',
+                url: APP_URL
+              });
+            } catch (e) {}
+          } else if (btnCopy) {
+            btnCopy.click();
+          }
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
