@@ -1,7 +1,7 @@
 /* ============================================================================
- * Milli-Log v2.1 — api/ai.js (Vercel Serverless Proxy + Auto Model Discovery)
- * Keeps GEMINI_API_KEY hidden in Vercel Environment Variables and automatically
- * discovers the latest active Gemini Flash model supported by the API key.
+ * Milli-Log v2.1 — api/ai.js (Auto Model Discovery + High-Demand Fallback)
+ * Keeps GEMINI_API_KEY hidden in Vercel Environment Variables and falls back
+ * automatically when a model is deprecated OR temporarily experiencing high demand.
  * ============================================================================ */
 
 const SECURITY_KEYWORDS = [
@@ -47,7 +47,7 @@ function parseVersionScore(name) {
 async function discoverFlashModels(apiKey) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
+  const timer = setTimeout(() => controller.abort(), 6000);
 
   try {
     const resp = await fetch(url, { method: 'GET', signal: controller.signal });
@@ -143,12 +143,12 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const discovered = cachedWorkingModel ? [] : await discoverFlashModels(apiKey);
+  // 혼잡 시 다른 모델로 바로 우회할 수 있도록 항상 후보 목록 확보
+  const discovered = await discoverFlashModels(apiKey);
   const candidates = Array.from(new Set([
     cachedWorkingModel,
     ...discovered,
     'gemini-flash-latest',
-    'gemini-3.0-flash',
     'gemini-2.5-flash'
   ].filter(Boolean))).slice(0, 5);
 
@@ -158,7 +158,7 @@ module.exports = async function handler(req, res) {
   for (const model of candidates) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 14000);
+    const timer = setTimeout(() => controller.abort(), 9000);
 
     try {
       const payload = {
@@ -184,12 +184,17 @@ module.exports = async function handler(req, res) {
         const errJson = await upstream.json().catch(() => ({}));
         lastStatus = upstream.status;
         lastMsg = errJson?.error?.message || `HTTP ${upstream.status}`;
-        const isModelUnavailable =
+
+        // 모델 종료(404/410)뿐 아니라 일시 혼잡(503)·과부하(500)·모델별 한도(429)도 다음 모델로 자동 우회
+        const isRetryable =
           upstream.status === 404 ||
           upstream.status === 410 ||
-          /no longer available|not found|not supported/i.test(lastMsg);
+          upstream.status === 429 ||
+          upstream.status === 500 ||
+          upstream.status === 503 ||
+          /no longer available|not found|not supported|high demand|overloaded|unavailable/i.test(lastMsg);
 
-        if (isModelUnavailable) {
+        if (isRetryable) {
           if (cachedWorkingModel === model) cachedWorkingModel = null;
           continue;
         }
@@ -208,6 +213,8 @@ module.exports = async function handler(req, res) {
     } catch (err) {
       clearTimeout(timer);
       lastMsg = err.name === 'AbortError' ? 'TIMEOUT' : (err.message || 'FETCH_ERROR');
+      if (cachedWorkingModel === model) cachedWorkingModel = null;
+      continue;
     }
   }
 
