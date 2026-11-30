@@ -1,7 +1,7 @@
 /* ============================================================================
- * Milli-Log v2.1 — api/ai.js (Vercel Serverless Proxy)
- * Keeps GEMINI_API_KEY hidden in Vercel Environment Variables so any visitor
- * can use real Gemini AI without entering their own API key.
+ * Milli-Log v2.1 — api/ai.js (Vercel Serverless Proxy + Auto Model Discovery)
+ * Keeps GEMINI_API_KEY hidden in Vercel Environment Variables and automatically
+ * discovers the latest active Gemini Flash model supported by the API key.
  * ============================================================================ */
 
 const SECURITY_KEYWORDS = [
@@ -16,6 +16,8 @@ const SECURITY_KEYWORDS = [
 const rateMap = new Map();
 const WINDOW_MS = 60 * 1000;
 const MAX_REQ_PER_MIN = 8;
+
+let cachedWorkingModel = null;
 
 function checkRateLimit(ip) {
   const now = Date.now();
@@ -34,6 +36,58 @@ function checkSecurity(text) {
   const upper = text.toUpperCase();
   const matches = SECURITY_KEYWORDS.filter((kw) => upper.includes(kw.toUpperCase()));
   return { safe: matches.length === 0, matches };
+}
+
+function parseVersionScore(name) {
+  const m = name.match(/gemini-(\d+)(?:\.(\d+))?/i);
+  if (!m) return 0;
+  return parseInt(m[1], 10) * 100 + parseInt(m[2] || '0', 10);
+}
+
+async function discoverFlashModels(apiKey) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+
+  try {
+    const resp = await fetch(url, { method: 'GET', signal: controller.signal });
+    clearTimeout(timer);
+    if (!resp.ok) return [];
+
+    const data = await resp.json();
+    const list = Array.isArray(data?.models) ? data.models : [];
+
+    const usable = list
+      .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+      .map((m) => String(m.name || '').replace(/^models\//, ''))
+      .filter((name) => /^gemini-/i.test(name))
+      .filter((name) => !/embedding|imagen|veo|tts|audio|live|aqa|bison|gecko|learnlm|robotics|computer-use|image/i.test(name));
+
+    usable.sort((a, b) => {
+      const aFlash = /flash/i.test(a) ? 1 : 0;
+      const bFlash = /flash/i.test(b) ? 1 : 0;
+      if (aFlash !== bFlash) return bFlash - aFlash;
+
+      const aVer = parseVersionScore(a);
+      const bVer = parseVersionScore(b);
+      if (aVer !== bVer) return bVer - aVer;
+
+      const aLite = /lite/i.test(a) ? 1 : 0;
+      const bLite = /lite/i.test(b) ? 1 : 0;
+      if (aLite !== bLite) return aLite - bLite;
+
+      const aExp = /exp|preview/i.test(a) ? 1 : 0;
+      const bExp = /exp|preview/i.test(b) ? 1 : 0;
+      if (aExp !== bExp) return aExp - bExp;
+
+      return a.length - b.length;
+    });
+
+    return usable;
+  } catch (e) {
+    clearTimeout(timer);
+    return [];
+  }
 }
 
 module.exports = async function handler(req, res) {
@@ -89,11 +143,19 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const discovered = cachedWorkingModel ? [] : await discoverFlashModels(apiKey);
+  const candidates = Array.from(new Set([
+    cachedWorkingModel,
+    ...discovered,
+    'gemini-flash-latest',
+    'gemini-3.0-flash',
+    'gemini-2.5-flash'
+  ].filter(Boolean))).slice(0, 5);
+
   let lastStatus = 502;
   let lastMsg = 'GEMINI_FAILED';
 
-  for (const model of models) {
+  for (const model of candidates) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 14000);
@@ -122,7 +184,15 @@ module.exports = async function handler(req, res) {
         const errJson = await upstream.json().catch(() => ({}));
         lastStatus = upstream.status;
         lastMsg = errJson?.error?.message || `HTTP ${upstream.status}`;
-        if (upstream.status === 404) continue;
+        const isModelUnavailable =
+          upstream.status === 404 ||
+          upstream.status === 410 ||
+          /no longer available|not found|not supported/i.test(lastMsg);
+
+        if (isModelUnavailable) {
+          if (cachedWorkingModel === model) cachedWorkingModel = null;
+          continue;
+        }
         return res.status(upstream.status).json({ error: lastMsg });
       }
 
@@ -132,6 +202,8 @@ module.exports = async function handler(req, res) {
         lastMsg = 'EMPTY_RESPONSE';
         continue;
       }
+
+      cachedWorkingModel = model;
       return res.status(200).json({ text, model, via: 'server' });
     } catch (err) {
       clearTimeout(timer);
