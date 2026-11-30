@@ -1,8 +1,12 @@
 /* ============================================================================
- * Milli-Log v2.0 — app.js
- * Complete State Management, Auto-Migration (v1->v2), Night March Intro,
- * Drag-Triggered Floating Nav, Global Direct Number Edit, 5 Upgraded Themes,
- * Auto-Savings Engine, Starlight Calendar, Gemini AI Integration & Backup
+ * Milli-Log v2.1 — app.js
+ * Bug Fixes & Upgrades:
+ * 1) Bulletproof String ID normalization (fixes v1 migrated book delete & milestone toggle)
+ * 2) Reading auto-archive: completed books move automatically to Reading Logs
+ * 3) Military Saving: First Deposit Month auto-calc + Horizontal Scrollable ALL-Months Chart
+ * 4) Discharge Milestones: Reliable Check/Uncheck + Long-Press Drag & Auto-Scroll Reorder
+ * 5) Starlight Calendar: Single-Day & Multi-Day (연일) Personal Schedule Spans
+ * 6) Timeblock Deduplication Guard + Leak-free Graph Drag + Accurate AI Mode Feedback
  * ============================================================================ */
 (function (global) {
   'use strict';
@@ -19,7 +23,6 @@
     discharge: { label: '전역준비', icon: '✈️', color: '#fb7185', symbol: '종이비행기' }
   };
 
-  // 인트로 밤하늘 명언 최종 정예 6선 (1~2번 우선 노출 비중)
   const INTRO_QUOTES = [
     { en: 'Same road, different stride.', ko: '같은 길이라도, 다른 발걸음으로.' },
     { en: 'Your shining days shall gather into a Milky Way.', ko: '너의 반짝이는 하루가 모여 은하수가 되리라.' },
@@ -28,6 +31,9 @@
     { en: 'Nulla dies sine linea.', ko: '단 하루도 기록 없이 흘려보내지 마라.' },
     { en: 'Non quam diu, sed quam bene.', ko: '얼마나 오래가 아니라, 얼마나 잘.' }
   ];
+
+  // Global flag so floating nav stays hidden while reordering milestones
+  let isMilestoneDragging = false;
 
   // =========================================================================
   // UTILITIES
@@ -44,6 +50,12 @@
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
   }
 
+  function shiftYM(ym, deltaMonths) {
+    const [y, m] = ym.split('-').map(Number);
+    const d = new Date(y, (m - 1) + deltaMonths, 1);
+    return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+  }
+
   function isWeekendDate(d = new Date()) {
     const day = d.getDay();
     return day === 0 || day === 6;
@@ -51,6 +63,10 @@
 
   function uid(prefix = 'id') {
     return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function sameId(a, b) {
+    return String(a) === String(b);
   }
 
   function escHtml(str) {
@@ -92,6 +108,31 @@
     return Math.round((target - today) / 86400000);
   }
 
+  function daysInclusive(startStr, endStr) {
+    if (!startStr || !endStr || endStr <= startStr) return 1;
+    const a = new Date(startStr + 'T00:00:00');
+    const b = new Date(endStr + 'T00:00:00');
+    if (isNaN(a.getTime()) || isNaN(b.getTime())) return 1;
+    return Math.max(1, Math.round((b - a) / 86400000) + 1);
+  }
+
+  function formatScheduleStatusBadge(s) {
+    const today = getTodayStr();
+    const start = s.date;
+    const end = (s.endDate && s.endDate > start) ? s.endDate : start;
+    if (today >= start && today <= end) {
+      if (end > start) {
+        const dayNum = daysInclusive(start, today);
+        return { text: `진행중 ${dayNum}일차`, cls: 'grade-2급' };
+      }
+      return { text: 'D-Day', cls: 'grade-특급' };
+    }
+    const diffStart = calcDDay(start);
+    if (diffStart > 0) return { text: `D-${diffStart}`, cls: 'grade-특급' };
+    const diffEnd = calcDDay(end);
+    return { text: `D+${Math.abs(diffEnd)}`, cls: 'grade-1급' };
+  }
+
   function formatDDayBadge(diff) {
     if (diff === null) return '';
     if (diff > 0) return `D-${diff}`;
@@ -118,12 +159,42 @@
     return true;
   }
 
+  // Leak-free horizontal mouse drag scrolling helper
+  function attachHorizontalDragScroll(scroller) {
+    if (!scroller) return;
+    scroller.scrollLeft = scroller.scrollWidth;
+
+    let active = false;
+    let startX = 0;
+    let startScroll = 0;
+
+    function onMove(e) {
+      if (!active) return;
+      e.preventDefault();
+      const x = e.pageX - scroller.offsetLeft;
+      scroller.scrollLeft = startScroll - (x - startX) * 1.25;
+    }
+    function onUp() {
+      active = false;
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    }
+    scroller.addEventListener('mousedown', (e) => {
+      active = true;
+      startX = e.pageX - scroller.offsetLeft;
+      startScroll = scroller.scrollLeft;
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  }
+
   // =========================================================================
-  // INITIAL STATE & v1.0 -> v2.0 SAFE MIGRATION
+  // INITIAL STATE & v1.0 / v2.0 -> v2.1 SAFE MIGRATION
   // =========================================================================
   function getDefaultState() {
     const today = getTodayStr();
     const ym = getCurrentYM();
+    const startMilYM = shiftYM(ym, -2); // 기본 3개월치 자동 계산 데모
     const dEnlist = new Date();
     dEnlist.setMonth(dEnlist.getMonth() - 6);
     const dDischarge = new Date();
@@ -131,7 +202,7 @@
     const toISO = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 
     return {
-      version: 2,
+      version: 2.1,
       profile: {
         enlistDate: toISO(dEnlist),
         dischargeDate: toISO(dDischarge)
@@ -140,7 +211,7 @@
         weekdayHours: 2.0,
         weekendHours: 4.0,
         introEnabled: true,
-        skyPreviewRate: null // null = real service rate
+        skyPreviewRate: null
       },
       planner: {
         availableHours: isWeekendDate() ? 4.0 : 2.0,
@@ -149,11 +220,11 @@
         lastCoachNote: ''
       },
       fitness: {
-        mode: 'army', // 'army' | 'big3'
-        graphMetric: 'pushups', // 'pushups' | 'situps' | 'run3km' | 'big3'
+        mode: 'army',
+        graphMetric: 'pushups',
         pushups: 64,
         situps: 78,
-        run3kmSec: 810, // 13:30
+        run3kmSec: 810,
         squat: 110,
         bench: 80,
         deadlift: 130,
@@ -184,7 +255,7 @@
         items: [
           {
             id: 'lr_1',
-            type: '강의', // '강의' | '교재'
+            type: '강의',
             title: '정보처리기사 필기 인강',
             unit: '강',
             current: 12,
@@ -194,24 +265,22 @@
         ]
       },
       finance: {
-        currentAmount: 550, // 만원
-        targetAmount: 1500, // 만원
+        currentAmount: 0, // processAutoSavings가 첫 납입월 기준으로 자동 정산
+        targetAmount: 1500,
         militarySaving: {
           enabled: true,
-          monthlyAmount: 55, // 만원
+          monthlyAmount: 55,
           depositDay: 10,
-          startMonth: ym
+          startMonth: startMilYM
         },
         baseSaving: {
           enabled: false,
-          monthlyAmount: 20, // 만원
+          monthlyAmount: 20,
           depositDay: 25,
           startMonth: ym
         },
         autoAppliedKeys: [],
-        monthlyRecords: [
-          { id: 'mr_init', month: ym, amount: 55, memo: '이번 달 저축 시작', source: 'manual' }
-        ]
+        monthlyRecords: []
       },
       discharge: {
         goals: [
@@ -254,13 +323,11 @@
     }
     if (!raw || typeof raw !== 'object') return def;
 
-    // Preserve profile dates
     const profile = {
       enlistDate: raw.profile?.enlistDate || raw.enlistDate || def.profile.enlistDate,
       dischargeDate: raw.profile?.dischargeDate || raw.dischargeDate || def.profile.dischargeDate
     };
 
-    // Preserve settings
     const settings = {
       weekdayHours: Number(raw.settings?.weekdayHours ?? raw.defaultMaintenance?.weekday ?? def.settings.weekdayHours),
       weekendHours: Number(raw.settings?.weekendHours ?? raw.defaultMaintenance?.weekend ?? def.settings.weekendHours),
@@ -268,7 +335,6 @@
       skyPreviewRate: null
     };
 
-    // Planner
     const rawThemes = Array.isArray(raw.planner?.activeThemes)
       ? raw.planner.activeThemes.map(t => (t === 'cert' ? 'learning' : t)).filter(t => THEME_META[t])
       : def.planner.activeThemes;
@@ -279,7 +345,7 @@
       lastCoachNote: raw.planner?.lastCoachNote || ''
     };
 
-    // Fitness migration
+    // Fitness migration (normalize all IDs to String)
     const rf = raw.fitness || {};
     const fitness = {
       mode: rf.mode || 'army',
@@ -293,7 +359,7 @@
       big3Target: Number(rf.big3Target ?? 400),
       history: Array.isArray(rf.history) && rf.history.length
         ? rf.history.map((h, i) => ({
-            id: h.id || uid('fh' + i),
+            id: String(h.id != null ? h.id : uid('fh' + i)),
             date: h.date || getTodayStr(),
             pushups: Number(h.pushups ?? 0),
             situps: Number(h.situps ?? 0),
@@ -303,40 +369,63 @@
         : def.fitness.history
     };
 
-    // Reading migration
+    // Reading migration: String IDs + auto-move already-completed books to reading.logs!
     const rr = raw.reading || {};
-    const books = Array.isArray(rr.books)
-      ? rr.books.map((b, i) => ({
-          id: b.id || uid('bk' + i),
-          title: b.title || '제목 없음',
-          author: b.author || '',
-          totalPages: Math.max(1, Number(b.totalPages || 250)),
-          currentPage: Math.max(0, Number(b.currentPage || 0)),
-          rating: Number(b.rating ?? 0),
-          completed: Boolean(b.completed || (b.currentPage >= b.totalPages && b.totalPages > 0))
-        }))
-      : def.reading.books;
+    const rawBooks = Array.isArray(rr.books) ? rr.books : def.reading.books;
+    const activeBooks = [];
     const readingLogs = Array.isArray(rr.logs || rr.reviews)
       ? (rr.logs || rr.reviews).map((l, i) => ({
-          id: l.id || uid('rl' + i),
+          id: String(l.id != null ? l.id : uid('rl' + i)),
           bookTitle: l.bookTitle || l.book || '',
+          author: l.author || '',
+          totalPages: Number(l.totalPages || 0),
           rating: Number(l.rating ?? 0),
           text: l.text || l.content || '',
-          date: l.date || getTodayStr()
+          date: l.date || getTodayStr(),
+          isCompletedBook: Boolean(l.isCompletedBook)
         }))
       : [];
+
+    rawBooks.forEach((b, i) => {
+      const totalPages = Math.max(1, Number(b.totalPages || 250));
+      const currentPage = Math.max(0, Number(b.currentPage || 0));
+      const isDone = Boolean(b.completed || currentPage >= totalPages);
+      if (isDone) {
+        readingLogs.unshift({
+          id: uid('rl_done_' + i),
+          bookTitle: b.title || '제목 없음',
+          author: b.author || '',
+          totalPages,
+          rating: Number(b.rating ?? 0),
+          text: '',
+          date: getTodayStr(),
+          isCompletedBook: true
+        });
+      } else {
+        activeBooks.push({
+          id: String(b.id != null ? b.id : uid('bk' + i)),
+          title: b.title || '제목 없음',
+          author: b.author || '',
+          totalPages,
+          currentPage,
+          rating: Number(b.rating ?? 0),
+          completed: false
+        });
+      }
+    });
+
     const reading = {
       targetBooks: Math.max(1, Number(rr.targetBooks ?? def.reading.targetBooks)),
       completedBase: Math.max(0, Number(rr.completedBase ?? 0)),
-      books,
+      books: activeBooks,
       logs: readingLogs
     };
 
-    // Learning migration (supports v1 `cert` -> v2 `learning.items`)
+    // Learning migration
     let learningItems = def.learning.items;
     if (Array.isArray(raw.learning?.items)) {
       learningItems = raw.learning.items.map((it, i) => ({
-        id: it.id || uid('lr' + i),
+        id: String(it.id != null ? it.id : uid('lr' + i)),
         type: it.type === '교재' ? '교재' : '강의',
         title: it.title || '학습 항목',
         unit: it.unit || '강',
@@ -378,7 +467,7 @@
       autoAppliedKeys: Array.isArray(rfin.autoAppliedKeys) ? rfin.autoAppliedKeys : [],
       monthlyRecords: Array.isArray(rfin.monthlyRecords)
         ? rfin.monthlyRecords.map((m, i) => ({
-            id: m.id || uid('mr' + i),
+            id: String(m.id != null ? m.id : uid('mr' + i)),
             month: m.month || curYM,
             amount: Number(m.amount || 0),
             memo: m.memo || '',
@@ -387,16 +476,16 @@
         : def.finance.monthlyRecords
     };
 
-    // Discharge migration (supports v1 `dischargePrep` -> v2 `discharge.goals`)
+    // Discharge migration (normalize EVERY goal id & milestone id to String!)
     let goals = def.discharge.goals;
     if (Array.isArray(raw.discharge?.goals)) {
       goals = raw.discharge.goals.map((g, gi) => ({
-        id: g.id || uid('dg' + gi),
+        id: String(g.id != null ? g.id : uid('dg' + gi)),
         title: g.title || '전역 목표',
         milestones: Array.isArray(g.milestones)
           ? g.milestones.map((m, mi) => ({
-              id: m.id || uid('ms' + gi + '_' + mi),
-              text: m.text || '',
+              id: String(m.id != null ? m.id : uid('ms' + gi + '_' + mi)),
+              text: typeof m === 'string' ? m : (m.text || ''),
               done: Boolean(m.done)
             }))
           : []
@@ -407,7 +496,7 @@
         title: raw.dischargePrep.goalName || '전역 준비 목표',
         milestones: Array.isArray(raw.dischargePrep.milestones)
           ? raw.dischargePrep.milestones.map((m, mi) => ({
-              id: m.id || uid('ms' + mi),
+              id: String(m.id != null ? m.id : uid('ms' + mi)),
               text: typeof m === 'string' ? m : (m.text || ''),
               done: Boolean(m.done)
             }))
@@ -416,12 +505,34 @@
     }
     const discharge = { goals };
 
-    // Daily logs & schedules
-    const dailyLogs = (raw.dailyLogs && typeof raw.dailyLogs === 'object') ? raw.dailyLogs : def.dailyLogs;
-    const schedules = Array.isArray(raw.schedules) ? raw.schedules : [];
+    // Daily logs (normalize block IDs to String)
+    const dailyLogs = {};
+    if (raw.dailyLogs && typeof raw.dailyLogs === 'object') {
+      for (const [dk, dv] of Object.entries(raw.dailyLogs)) {
+        dailyLogs[dk] = {
+          blocks: Array.isArray(dv?.blocks)
+            ? dv.blocks.map((b, bi) => Object.assign({}, b, { id: String(b.id != null ? b.id : uid('tb' + bi)) }))
+            : [],
+          reflection: dv?.reflection || ''
+        };
+      }
+    } else {
+      Object.assign(dailyLogs, def.dailyLogs);
+    }
+
+    // Schedules (normalize IDs + support multi-day endDate)
+    const schedules = Array.isArray(raw.schedules)
+      ? raw.schedules.map((s, si) => ({
+          id: String(s.id != null ? s.id : uid('sc' + si)),
+          title: s.title || '일정',
+          type: s.type || '개인',
+          date: s.date || getTodayStr(),
+          endDate: (s.endDate && s.endDate > (s.date || '')) ? s.endDate : ''
+        }))
+      : [];
 
     return {
-      version: 2,
+      version: 2.1,
       profile,
       settings,
       planner,
@@ -459,16 +570,17 @@
   }
 
   // =========================================================================
-  // AUTO-SAVINGS ENGINE (군적금 + 월 기본 자동저축 날짜 경과 시 자동 적립)
+  // AUTO-SAVINGS ENGINE (군적금 첫 납입월 자동 계산 + 월 기본 자동저축)
   // =========================================================================
   function getMonthRange(startYM, endYM) {
+    if (!startYM || !endYM || startYM > endYM) return [];
     const [sy, sm] = startYM.split('-').map(Number);
     const [ey, em] = endYM.split('-').map(Number);
-    if (isNaN(sy) || isNaN(sm) || isNaN(ey) || isNaN(em)) return [endYM];
+    if (isNaN(sy) || isNaN(sm) || isNaN(ey) || isNaN(em)) return [];
     const list = [];
     let y = sy, m = sm;
     let guard = 0;
-    while ((y < ey || (y === ey && m <= em)) && guard < 36) {
+    while ((y < ey || (y === ey && m <= em)) && guard < 48) {
       list.push(`${y}-${pad2(m)}`);
       m++;
       if (m > 12) { m = 1; y++; }
@@ -477,13 +589,74 @@
     return list;
   }
 
-  function processAutoSavings(silent = false) {
+  function computeDueEntries(cfg) {
+    if (!cfg || !cfg.enabled || Number(cfg.monthlyAmount) <= 0 || !cfg.startMonth) return [];
     const now = new Date();
     const curYM = getCurrentYM();
     const todayDate = now.getDate();
+    const months = getMonthRange(cfg.startMonth, curYM);
+    const due = [];
+
+    for (const ym of months) {
+      const [y, m] = ym.split('-').map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      const dueDay = Math.min(Math.max(1, Number(cfg.depositDay) || 1), lastDay);
+      const isPastMonth = ym < curYM;
+      const isDueReached = ym === curYM && todayDate >= dueDay;
+      if (isPastMonth || isDueReached) {
+        due.push({ ym, dueDay, amount: Number(cfg.monthlyAmount) });
+      }
+    }
+    return due;
+  }
+
+  // 군적금 첫 납입월·납입액·납입일 변경 시 첫 납입월~현재까지 금액 자동 재계산
+  function recalculateMilitarySavings(showFeedback = true) {
+    const fin = state.finance;
+    const cfg = fin.militarySaving;
+    const oldRecords = (fin.monthlyRecords || []).filter(r => r.source === 'military');
+    const oldSum = oldRecords.reduce((s, r) => s + Number(r.amount || 0), 0);
+
+    // 기존 군적금 자동납입 내역 및 키 정리
+    fin.monthlyRecords = (fin.monthlyRecords || []).filter(r => r.source !== 'military');
+    fin.autoAppliedKeys = (fin.autoAppliedKeys || []).filter(k => !k.endsWith(':military'));
+
+    let newSum = 0;
+    let count = 0;
+    if (cfg.enabled && cfg.monthlyAmount > 0 && cfg.startMonth) {
+      const dueList = computeDueEntries(cfg);
+      for (const item of dueList) {
+        fin.autoAppliedKeys.push(`${item.ym}:military`);
+        fin.monthlyRecords.push({
+          id: uid('mr_mil'),
+          month: item.ym,
+          amount: item.amount,
+          memo: `군적금 자동납입 (${item.dueDay}일)`,
+          source: 'military'
+        });
+        newSum += item.amount;
+        count++;
+      }
+    }
+
+    const delta = Math.round((newSum - oldSum) * 10) / 10;
+    fin.currentAmount = Math.max(0, Math.round((fin.currentAmount + delta) * 10) / 10);
+    saveState();
+
+    if (showFeedback) {
+      showToast(
+        count > 0
+          ? `🏦 군적금 ${cfg.startMonth}부터 ${count}회 (총 ${newSum.toLocaleString()}만원) 자동 계산됨`
+          : '🏦 설정된 첫 납입월 기준 아직 납입일이 도래한 회차가 없습니다.'
+      );
+    }
+    return { count, newSum };
+  }
+
+  // 앱 실행 시 미반영된 자동 저축 회차만 누락 없이 적립
+  function processAutoSavings(silent = false) {
     const fin = state.finance;
     let addedTotal = 0;
-    const addedLabels = [];
 
     const rules = [
       { key: 'military', cfg: fin.militarySaving, label: '군적금 자동납입' },
@@ -491,41 +664,27 @@
     ];
 
     for (const r of rules) {
-      if (!r.cfg || !r.cfg.enabled || r.cfg.monthlyAmount <= 0) continue;
-      const startYM = r.cfg.startMonth || curYM;
-      const months = getMonthRange(startYM, curYM);
-
-      for (const ym of months) {
-        const applyKey = `${ym}:${r.key}`;
+      const dueList = computeDueEntries(r.cfg);
+      for (const item of dueList) {
+        const applyKey = `${item.ym}:${r.key}`;
         if (fin.autoAppliedKeys.includes(applyKey)) continue;
-
-        const [y, m] = ym.split('-').map(Number);
-        const lastDayOfMonth = new Date(y, m, 0).getDate();
-        const dueDay = Math.min(r.cfg.depositDay, lastDayOfMonth);
-
-        const isPastMonth = ym < curYM;
-        const isDueReached = ym === curYM && todayDate >= dueDay;
-
-        if (isPastMonth || isDueReached) {
-          fin.autoAppliedKeys.push(applyKey);
-          fin.currentAmount = Math.round((fin.currentAmount + r.cfg.monthlyAmount) * 10) / 10;
-          fin.monthlyRecords.push({
-            id: uid('mr_auto'),
-            month: ym,
-            amount: r.cfg.monthlyAmount,
-            memo: `${r.label} (${dueDay}일)`,
-            source: r.key
-          });
-          addedTotal += r.cfg.monthlyAmount;
-          addedLabels.push(`${ym} ${r.label} +${r.cfg.monthlyAmount}만`);
-        }
+        fin.autoAppliedKeys.push(applyKey);
+        fin.currentAmount = Math.round((fin.currentAmount + item.amount) * 10) / 10;
+        fin.monthlyRecords.push({
+          id: uid('mr_auto'),
+          month: item.ym,
+          amount: item.amount,
+          memo: `${r.label} (${item.dueDay}일)`,
+          source: r.key
+        });
+        addedTotal += item.amount;
       }
     }
 
     if (addedTotal > 0) {
       saveState();
       if (!silent) {
-        showToast(`💰 자동 저축 반영 완료 (+${addedTotal}만원)`);
+        showToast(`💰 자동 저축 반영 완료 (+${addedTotal.toLocaleString()}만원)`);
       }
     }
     return addedTotal;
@@ -563,10 +722,10 @@
     return '불합격';
   }
   function gradeRun3km(sec) {
-    if (sec <= 750) return '특급'; // 12:30
-    if (sec <= 810) return '1급';  // 13:30
-    if (sec <= 870) return '2급';  // 14:30
-    if (sec <= 930) return '3급';  // 15:30
+    if (sec <= 750) return '특급';
+    if (sec <= 810) return '1급';
+    if (sec <= 870) return '2급';
+    if (sec <= 930) return '3급';
     return '불합격';
   }
   function gradeToScore(g) {
@@ -581,6 +740,13 @@
     return { g1, g2, g3, overall: order[worstIdx] };
   }
 
+  function getCompletedBooksCount() {
+    const r = state.reading;
+    const archivedDone = (r.logs || []).filter(l => l.isCompletedBook).length;
+    const legacyDone = (r.books || []).filter(b => b.completed).length;
+    return (r.completedBase || 0) + archivedDone + legacyDone;
+  }
+
   function getThemeProgress() {
     // 1. Fitness
     let fitnessPct = 0;
@@ -592,12 +758,12 @@
       fitnessPct = (gradeToScore(g1) + gradeToScore(g2) + gradeToScore(g3)) / 3;
     }
 
-    // 2. Reading
-    const books = state.reading.books || [];
-    let equivBooks = state.reading.completedBase || 0;
-    for (const b of books) {
-      if (b.completed) equivBooks += 1;
-      else equivBooks += Math.min(1, (b.currentPage || 0) / Math.max(1, b.totalPages || 1));
+    // 2. Reading (archived completed books + in-progress pages)
+    let equivBooks = getCompletedBooksCount();
+    for (const b of (state.reading.books || [])) {
+      if (!b.completed) {
+        equivBooks += Math.min(1, (b.currentPage || 0) / Math.max(1, b.totalPages || 1));
+      }
     }
     const readingPct = Math.min(100, (equivBooks / Math.max(1, state.reading.targetBooks)) * 100);
 
@@ -610,7 +776,7 @@
     // 4. Finance
     const financePct = Math.min(100, (state.finance.currentAmount / Math.max(1, state.finance.targetAmount)) * 100);
 
-    // 5. Discharge (average across goals)
+    // 5. Discharge
     const goals = state.discharge.goals || [];
     let dischargePct = 0;
     if (goals.length) {
@@ -650,12 +816,10 @@
       localStorage.setItem(INTRO_VISIT_KEY, String(visits + 1));
     } catch (e) {}
 
-    // 첫 2회 실행은 사용자 대표 명언 1, 2번 우선 노출, 이후 1~2번 가중치 랜덤
     if (visits === 0) return INTRO_QUOTES[0];
     if (visits === 1) return INTRO_QUOTES[1];
     const weighted = [0, 0, 1, 1, 2, 3, 4, 5];
-    const idx = weighted[Math.floor(Math.random() * weighted.length)];
-    return INTRO_QUOTES[idx];
+    return INTRO_QUOTES[weighted[Math.floor(Math.random() * weighted.length)]];
   }
 
   function showIntro(force = false) {
@@ -709,6 +873,7 @@
   let isPointerDragging = false;
 
   function showFloatingNav(extend = false) {
+    if (isMilestoneDragging) return;
     const nav = document.getElementById('floating-nav');
     const peek = document.getElementById('nav-peek-handle');
     if (!nav) return;
@@ -727,21 +892,19 @@
   }
 
   function initDragFloatingNav() {
-    // Touch drag anywhere on screen reveals bottom nav
     document.addEventListener('touchstart', (e) => {
-      if (e.touches.length !== 1) return;
+      if (e.touches.length !== 1 || isMilestoneDragging) return;
       if (e.target.closest('.modal-backdrop.open') || e.target.closest('#intro-overlay:not(.hidden)')) return;
       dragStartX = e.touches[0].clientX;
       dragStartY = e.touches[0].clientY;
     }, { passive: true });
 
     document.addEventListener('touchmove', (e) => {
-      if (e.touches.length !== 1) return;
+      if (e.touches.length !== 1 || isMilestoneDragging) return;
       if (e.target.closest('.modal-backdrop.open') || e.target.closest('#intro-overlay:not(.hidden)')) return;
-      if (e.target.closest('.drag-handle')) return; // milestone reordering drag
+      if (e.target.closest('.drag-handle')) return;
       const dx = Math.abs(e.touches[0].clientX - dragStartX);
       const dy = Math.abs(e.touches[0].clientY - dragStartY);
-      // Horizontal graph drag ignores horizontal swipe, still reveals nav on vertical drag
       if (e.target.closest('[data-no-nav-drag]')) {
         if (dy > 24 && dy > dx) showFloatingNav();
         return;
@@ -751,15 +914,15 @@
       }
     }, { passive: true });
 
-    // Mouse drag (desktop / 사지방 PC) also triggers floating nav
     document.addEventListener('mousedown', (e) => {
-      if (e.target.closest('.modal-backdrop.open') || e.target.closest('input, textarea, select, button')) return;
+      if (isMilestoneDragging) return;
+      if (e.target.closest('.modal-backdrop.open') || e.target.closest('input, textarea, select, button, .milestone-row')) return;
       isPointerDragging = true;
       dragStartX = e.clientX;
       dragStartY = e.clientY;
     });
     document.addEventListener('mousemove', (e) => {
-      if (!isPointerDragging) return;
+      if (!isPointerDragging || isMilestoneDragging) return;
       if (e.target.closest('[data-no-nav-drag]') || e.target.closest('.drag-handle')) return;
       if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 18) {
         showFloatingNav();
@@ -768,13 +931,11 @@
     });
     document.addEventListener('mouseup', () => { isPointerDragging = false; });
 
-    // Wheel scroll also reveals floating nav smoothly
     document.addEventListener('wheel', (e) => {
-      if (e.target.closest('.modal-backdrop.open')) return;
+      if (isMilestoneDragging || e.target.closest('.modal-backdrop.open')) return;
       if (Math.abs(e.deltaY) > 8) showFloatingNav();
     }, { passive: true });
 
-    // Keep nav alive while interacting with it
     const navEl = document.getElementById('floating-nav');
     if (navEl) {
       navEl.addEventListener('pointerdown', () => showFloatingNav(true));
@@ -873,15 +1034,13 @@
       (progress.fitness + progress.reading + progress.learning + progress.finance + progress.discharge) / 5
     );
 
-    // Header AI Badge
     const aiBadge = document.getElementById('ai-mode-badge');
-    if (aiBadge) {
-      const hasKey = global.MilliAI && global.MilliAI.hasApiKey();
-      aiBadge.textContent = hasKey ? '✨ Gemini AI' : '로컬 비서';
-      aiBadge.classList.toggle('gemini-on', hasKey);
+    if (aiBadge && global.MilliAI) {
+      const info = global.MilliAI.getModeInfo();
+      aiBadge.textContent = info.badge;
+      aiBadge.classList.toggle('gemini-on', info.active);
     }
 
-    // Sky HUD
     const ddayEl = document.getElementById('sky-dday');
     if (ddayEl) ddayEl.textContent = dday > 0 ? `전역 D-${dday}` : (dday === 0 ? '전역 D-Day 🎉' : '전역 완료 🌅');
 
@@ -917,19 +1076,16 @@
     document.getElementById('home-avail-display').textContent = `${avail.toFixed(1)}시간`;
     document.getElementById('home-avail-slider').value = Math.min(6, Math.max(0.5, avail));
 
-    // Condition pills
     document.querySelectorAll('#home-cond-group .pill').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.cond === state.planner.condition);
     });
 
-    // 5 Theme Pills
     const pillWrap = document.getElementById('home-theme-pills');
     pillWrap.innerHTML = Object.entries(THEME_META).map(([k, m]) => {
       const on = state.planner.activeThemes.includes(k);
       return `<button class="pill ${on ? 'active' : ''}" onclick="ML.toggleActiveTheme('${k}')">${m.icon} ${m.label}</button>`;
     }).join('');
 
-    // Coach note
     const noteEl = document.getElementById('home-coach-note');
     if (state.planner.lastCoachNote) {
       noteEl.style.display = 'block';
@@ -938,7 +1094,6 @@
       noteEl.style.display = 'none';
     }
 
-    // Today's Timeblocks
     const log = ensureTodayLog();
     const listEl = document.getElementById('home-blocks-list');
     if (!log.blocks.length) {
@@ -946,24 +1101,24 @@
     } else {
       listEl.innerHTML = log.blocks.map(b => {
         const meta = THEME_META[b.theme] || THEME_META.fitness;
+        const bid = escHtml(b.id);
         return `
           <div class="block-item ${b.done ? 'done' : ''}">
-            <div class="check-circle ${b.done ? 'checked' : ''}" onclick="ML.toggleBlock('${b.id}')">${b.done ? '✓' : ''}</div>
+            <button type="button" class="check-circle ${b.done ? 'checked' : ''}" onclick="ML.toggleBlock('${bid}')">${b.done ? '✓' : ''}</button>
             <div class="block-body">
               <div class="block-meta">
                 <span style="color:${meta.color}; font-weight:700;">${meta.icon} ${meta.label}</span>
                 <span>${escHtml(b.timeLabel || '')}</span>
-                <span class="num-editable subtle" style="font-size:11px; padding:1px 5px;" onclick="ML.editBlockMinutes('${b.id}')">${b.minutes}분</span>
+                <span class="num-editable subtle" style="font-size:11px; padding:1px 5px;" onclick="ML.editBlockMinutes('${bid}')">${b.minutes}분</span>
               </div>
               <div class="block-title">${escHtml(b.title)}</div>
             </div>
-            <button class="btn btn-xs btn-danger" onclick="ML.deleteBlock('${b.id}')">✕</button>
+            <button type="button" class="btn btn-xs btn-danger" onclick="ML.deleteBlock('${bid}')">✕</button>
           </div>
         `;
       }).join('');
     }
 
-    // Reflection
     const refInput = document.getElementById('home-reflection-input');
     if (refInput && document.activeElement !== refInput) {
       refInput.value = log.reflection || '';
@@ -1055,7 +1210,7 @@
 
   function toggleBlock(id) {
     const log = ensureTodayLog();
-    const b = log.blocks.find(x => x.id === id);
+    const b = log.blocks.find(x => sameId(x.id, id));
     if (!b) return;
     b.done = !b.done;
     if (b.done && global.MilliSky) global.MilliSky.triggerStarBurst();
@@ -1065,7 +1220,7 @@
 
   function editBlockMinutes(id) {
     const log = ensureTodayLog();
-    const b = log.blocks.find(x => x.id === id);
+    const b = log.blocks.find(x => sameId(x.id, id));
     if (!b) return;
     openNumModal({
       title: '타임블록 시간 수정',
@@ -1085,7 +1240,7 @@
 
   function deleteBlock(id) {
     const log = ensureTodayLog();
-    log.blocks = log.blocks.filter(x => x.id !== id);
+    log.blocks = log.blocks.filter(x => !sameId(x.id, id));
     saveState();
     renderHome();
   }
@@ -1129,7 +1284,15 @@
     const minutes = Math.max(5, parseInt(document.getElementById('mb-min').value, 10) || 30);
     if (!title) { showToast('활동 내용을 입력해 주세요.'); return; }
     if (!assertSafeText(title, '타임블록')) return;
+
     const log = ensureTodayLog();
+    const normNew = title.replace(/\s+/g, '').toLowerCase();
+    const isDup = log.blocks.some(b => String(b.title || '').replace(/\s+/g, '').toLowerCase() === normNew);
+    if (isDup) {
+      showToast('이미 오늘 타임블록에 같은 내용이 등록되어 있습니다.');
+      return;
+    }
+
     log.blocks.push({ id: uid('tb'), theme, title, timeLabel, minutes, done: false });
     saveState();
     closeEditModal();
@@ -1170,16 +1333,17 @@
   }
 
   // =========================================================================
-  // TAB 2: THEMES (5대 테마 고도화)
+  // TAB 2: THEMES (5대 테마)
   // =========================================================================
   function renderStarBar(rating, onClickFnName, argId) {
+    const safeId = escHtml(argId);
     let html = `<span class="star-bar" title="별점 변경">`;
     for (let i = 1; i <= 5; i++) {
       const filled = rating >= i;
       const half = !filled && rating >= i - 0.5;
       const glyph = filled ? '★' : (half ? '⯪' : '★');
       const cls = (filled || half) ? '' : 'star-dim';
-      html += `<span class="${cls}" onclick="${onClickFnName}('${argId}', ${i})">${glyph}</span>`;
+      html += `<span class="${cls}" onclick="${onClickFnName}('${safeId}', ${i})">${glyph}</span>`;
     }
     html += `<span class="text-xs" style="margin-left:4px; color:var(--gold);">${rating > 0 ? rating.toFixed(1) : '미평가'}</span></span>`;
     return html;
@@ -1203,7 +1367,7 @@
     const maxV = Math.max(...vals);
     const span = Math.max(1, maxV - minV);
     const padX = 36;
-    const stepX = 76; // Generous spacing so scrolling horizontally feels natural
+    const stepX = 76;
     const svgW = Math.max(360, padX * 2 + Math.max(0, hist.length - 1) * stepX);
     const svgH = 148;
     const topY = 26;
@@ -1211,7 +1375,6 @@
 
     const coords = hist.map((h, i) => {
       const x = hist.length === 1 ? svgW / 2 : padX + i * stepX;
-      // For 3km run, faster (lower seconds) goes higher!
       const norm = metric === 'run3km'
         ? (maxV - vals[i]) / span
         : (vals[i] - minV) / span;
@@ -1356,7 +1519,7 @@
                 <strong>${escHtml(h.date)}</strong>
                 <span class="text-xs" style="margin-left:6px;">팔굽 ${h.pushups} · 윗몸 ${h.situps} · 3km ${formatSecToMMSS(h.run3kmSec)} · 3대 ${h.big3}kg</span>
               </div>
-              <button class="btn btn-xs btn-danger" onclick="ML.deleteFitnessLog('${h.id}')">✕</button>
+              <button class="btn btn-xs btn-danger" onclick="ML.deleteFitnessLog('${escHtml(h.id)}')">✕</button>
             </div>
           `).join('') : '<div class="empty-msg">아직 측정 기록이 없습니다.</div>'}
         </div>
@@ -1366,9 +1529,11 @@
 
   function renderReadingCard(pct) {
     const r = state.reading;
-    const completedCount = (r.completedBase || 0) + r.books.filter(b => b.completed).length;
+    const completedCount = getCompletedBooksCount();
+    const inProgressBooks = (r.books || []).filter(b => !b.completed);
 
-    const booksHtml = r.books.length ? r.books.map(b => {
+    const booksHtml = inProgressBooks.length ? inProgressBooks.map(b => {
+      const bid = escHtml(b.id);
       const bpct = Math.min(100, Math.round((b.currentPage / Math.max(1, b.totalPages)) * 100));
       return `
         <div class="sub-card">
@@ -1378,14 +1543,14 @@
               ${b.author ? `<span class="text-xs" style="margin-left:5px;">· ${escHtml(b.author)}</span>` : ''}
             </div>
             <div class="row-gap">
-              <button class="btn btn-xs" onclick="ML.openBookModal('${b.id}')">수정</button>
-              <button class="btn btn-xs btn-danger" onclick="ML.deleteBook('${b.id}')">✕</button>
+              <button class="btn btn-xs" onclick="ML.openBookModal('${bid}')">수정</button>
+              <button class="btn btn-xs btn-danger" onclick="ML.deleteBook('${bid}')">✕</button>
             </div>
           </div>
 
           <div class="row-between" style="margin-bottom:7px;">
             ${renderStarBar(b.rating || 0, 'ML.setBookRating', b.id)}
-            <span class="text-xs" style="color:${b.completed ? 'var(--emerald)' : 'var(--gold)'}; font-weight:700;">${b.completed ? '완독 완료 ✓' : `${bpct}%`}</span>
+            <span class="text-xs" style="color:var(--gold); font-weight:700;">진행중 ${bpct}%</span>
           </div>
 
           <div class="bar-track" style="margin-bottom:8px;">
@@ -1394,36 +1559,46 @@
 
           <div class="row-between">
             <div class="row-gap">
-              <span class="num-editable" onclick="ML.editBookPage('${b.id}', 'currentPage')">${b.currentPage}p</span>
+              <span class="num-editable" onclick="ML.editBookPage('${bid}', 'currentPage')">${b.currentPage}p</span>
               <span class="text-xs">/</span>
-              <span class="num-editable subtle" onclick="ML.editBookPage('${b.id}', 'totalPages')">${b.totalPages}p</span>
+              <span class="num-editable subtle" onclick="ML.editBookPage('${bid}', 'totalPages')">${b.totalPages}p</span>
             </div>
             <div class="row-gap">
-              <button class="btn btn-xs" onclick="ML.stepBookPage('${b.id}', -10)">-10p</button>
-              <button class="btn btn-xs" onclick="ML.stepBookPage('${b.id}', 20)">+20p</button>
-              <button class="btn btn-xs ${b.completed ? 'btn-gold' : ''}" onclick="ML.toggleBookCompleted('${b.id}')">${b.completed ? '읽는중' : '완독'}</button>
+              <button class="btn btn-xs" onclick="ML.stepBookPage('${bid}', -10)">-10p</button>
+              <button class="btn btn-xs" onclick="ML.stepBookPage('${bid}', 20)">+20p</button>
+              <button class="btn btn-xs btn-gold" onclick="ML.completeBook('${bid}')">완독 ✓</button>
             </div>
           </div>
         </div>
       `;
-    }).join('') : '<div class="empty-msg">읽고 있는 책을 추가해 병렬 독서를 관리해 보세요.</div>';
+    }).join('') : '<div class="empty-msg">현재 읽고 있는 책이 없습니다. <strong>+ 책 추가</strong>로 새 책을 등록해 보세요.</div>';
 
-    const logsHtml = (r.logs || []).length ? r.logs.map(l => `
-      <div class="sub-card" style="padding:9px 10px;">
-        <div class="row-between" style="margin-bottom:4px;">
-          <div style="font-size:12px; font-weight:700; color:#e9d5ff;">
-            『${escHtml(l.bookTitle || '독서 기록')}』
-            ${l.rating > 0 ? `<span style="color:var(--gold); margin-left:4px;">★${l.rating.toFixed(1)}</span>` : ''}
+    const logsHtml = (r.logs || []).length ? r.logs.map(l => {
+      const lid = escHtml(l.id);
+      return `
+        <div class="sub-card" style="padding:9px 10px;">
+          <div class="row-between" style="margin-bottom:4px;">
+            <div style="font-size:12px; font-weight:700; color:#e9d5ff; min-width:0;">
+              ${l.isCompletedBook ? '<span class="grade-badge grade-2급" style="margin-right:4px;">완독</span>' : ''}
+              『${escHtml(l.bookTitle || '독서 기록')}』
+              ${l.author ? `<span class="text-xs" style="font-weight:400;">· ${escHtml(l.author)}</span>` : ''}
+            </div>
+            <div class="row-gap">
+              <span class="text-xs">${escHtml(l.date)}</span>
+              <button class="btn btn-xs" onclick="ML.openReadingLogModal('${lid}')">수정</button>
+              <button class="btn btn-xs btn-danger" onclick="ML.deleteReadingLog('${lid}')">✕</button>
+            </div>
           </div>
-          <div class="row-gap">
-            <span class="text-xs">${escHtml(l.date)}</span>
-            <button class="btn btn-xs" onclick="ML.openReadingLogModal('${l.id}')">수정</button>
-            <button class="btn btn-xs btn-danger" onclick="ML.deleteReadingLog('${l.id}')">✕</button>
+          <div class="row-between" style="margin-bottom:4px;">
+            ${renderStarBar(l.rating || 0, 'ML.setReadingLogRating', l.id)}
+            ${l.totalPages > 0 ? `<span class="text-xs">${l.totalPages}p</span>` : ''}
+          </div>
+          <div style="font-size:13px; color:${l.text ? 'var(--text-main)' : 'var(--text-muted)'};">
+            ${l.text ? escHtml(l.text) : '수정 버튼을 눌러 인상 깊은 구절이나 한 줄 서평을 남겨보세요.'}
           </div>
         </div>
-        <div style="font-size:13px; color:var(--text-main);">${escHtml(l.text)}</div>
-      </div>
-    `).join('') : '<div class="empty-msg">인상 깊은 문장이나 한 줄 서평을 남겨보세요.</div>';
+      `;
+    }).join('') : '<div class="empty-msg">완독한 책이나 인상 깊은 한 줄 서평이 여기에 쌓입니다.</div>';
 
     return `
       <div id="theme-card-reading" class="card">
@@ -1437,11 +1612,12 @@
           <span class="num-editable" onclick="ML.editTargetBooks()">${r.targetBooks}권</span>
         </div>
 
+        <div class="text-xs" style="margin-bottom:6px; font-weight:600;">📖 읽는 중인 책 (${inProgressBooks.length}권) · 완독 시 독서 기록으로 자동 이동</div>
         ${booksHtml}
 
         <div class="mt-12">
           <div class="row-between" style="margin-bottom:7px;">
-            <span style="font-weight:700; font-size:13px;">📝 독서 기록 · 한 줄 서평 (${(r.logs || []).length})</span>
+            <span style="font-weight:700; font-size:13px;">📝 독서 기록 · 완독 아카이브 (${(r.logs || []).length})</span>
             <button class="btn btn-xs btn-gold" onclick="ML.openReadingLogModal()">+ 기록 추가</button>
           </div>
           ${logsHtml}
@@ -1453,6 +1629,7 @@
   function renderLearningCard(pct) {
     const items = state.learning.items || [];
     const itemsHtml = items.length ? items.map(it => {
+      const iid = escHtml(it.id);
       const ipct = Math.min(100, Math.round((it.current / Math.max(1, it.total)) * 100));
       const dday = calcDDay(it.targetDate);
       const dBadge = dday !== null ? `<span class="grade-badge grade-1급" style="margin-left:4px;">${formatDDayBadge(dday)}</span>` : '';
@@ -1465,8 +1642,8 @@
               ${dBadge}
             </div>
             <div class="row-gap">
-              <button class="btn btn-xs" onclick="ML.openLearningModal('${it.id}')">수정</button>
-              <button class="btn btn-xs btn-danger" onclick="ML.deleteLearningItem('${it.id}')">✕</button>
+              <button class="btn btn-xs" onclick="ML.openLearningModal('${iid}')">수정</button>
+              <button class="btn btn-xs btn-danger" onclick="ML.deleteLearningItem('${iid}')">✕</button>
             </div>
           </div>
 
@@ -1476,14 +1653,14 @@
 
           <div class="row-between">
             <div class="row-gap">
-              <span class="num-editable" onclick="ML.editLearningNum('${it.id}', 'current')">${it.current}${escHtml(it.unit)}</span>
+              <span class="num-editable" onclick="ML.editLearningNum('${iid}', 'current')">${it.current}${escHtml(it.unit)}</span>
               <span class="text-xs">/</span>
-              <span class="num-editable subtle" onclick="ML.editLearningNum('${it.id}', 'total')">${it.total}${escHtml(it.unit)}</span>
+              <span class="num-editable subtle" onclick="ML.editLearningNum('${iid}', 'total')">${it.total}${escHtml(it.unit)}</span>
               <span class="text-xs" style="color:var(--blue); font-weight:700;">(${ipct}%)</span>
             </div>
             <div class="stepper">
-              <button class="step-btn" onclick="ML.stepLearning('${it.id}', -1)">-</button>
-              <button class="step-btn" onclick="ML.stepLearning('${it.id}', 1)">+</button>
+              <button class="step-btn" onclick="ML.stepLearning('${iid}', -1)">-</button>
+              <button class="step-btn" onclick="ML.stepLearning('${iid}', 1)">+</button>
             </div>
           </div>
         </div>
@@ -1504,27 +1681,34 @@
   function renderFinanceCard(pct) {
     const fin = state.finance;
 
-    // Aggregate monthly totals for mini bar chart
+    // ALL months aggregated chronologically (no 6-month truncation!)
     const byMonth = {};
     for (const r of (fin.monthlyRecords || [])) {
       byMonth[r.month] = Math.round(((byMonth[r.month] || 0) + Number(r.amount || 0)) * 10) / 10;
     }
-    const monthKeys = Object.keys(byMonth).sort().slice(-6);
+    const monthKeys = Object.keys(byMonth).sort();
     const maxM = Math.max(1, ...monthKeys.map(k => byMonth[k]));
 
+    const milDue = computeDueEntries(fin.militarySaving);
+    const milTotal = milDue.reduce((s, d) => s + d.amount, 0);
+
     const chartHtml = monthKeys.length ? `
-      <div style="display:grid; grid-template-columns:repeat(${monthKeys.length}, 1fr); gap:6px; align-items:end; height:84px; padding:10px 6px 4px; background:rgba(6,12,26,0.75); border-radius:11px; border:1px solid var(--border); margin-bottom:10px;">
-        ${monthKeys.map(k => {
-          const hPct = Math.max(12, Math.round((byMonth[k] / maxM) * 100));
-          return `
-            <div style="display:flex; flex-direction:column; align-items:center; height:100%; justify-content:flex-end; gap:3px;">
-              <span style="font-size:10px; color:var(--gold); font-weight:700;">${byMonth[k]}</span>
-              <div style="width:72%; height:${hPct * 0.52}px; border-radius:5px 5px 2px 2px; background:linear-gradient(180deg,#34d399,#059669);"></div>
-              <span style="font-size:10px; color:var(--text-sub);">${k.slice(5)}월</span>
-            </div>
-          `;
-        }).join('')}
+      <div id="finance-graph-scroller" class="graph-scroll-wrap" data-no-nav-drag="true" style="margin-bottom:4px;">
+        <div class="finance-bar-strip">
+          ${monthKeys.map(k => {
+            const hPx = Math.max(8, Math.round((byMonth[k] / maxM) * 58));
+            const shortLabel = `${k.slice(2, 4)}.${k.slice(5, 7)}`;
+            return `
+              <div class="finance-bar-col">
+                <span style="font-size:10px; color:var(--gold); font-weight:700;">${byMonth[k]}</span>
+                <div class="finance-bar-pillar" style="height:${hPx}px;"></div>
+                <span style="font-size:10px; color:var(--text-sub);">${shortLabel}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
       </div>
+      <div class="text-xs" style="text-align:right; margin-bottom:10px;">← 좌우로 스크롤해 전체 월별 저축액(${monthKeys.length}개월) 확인 →</div>
     ` : '';
 
     const recSorted = [...(fin.monthlyRecords || [])].sort((a, b) => b.month.localeCompare(a.month));
@@ -1550,21 +1734,34 @@
           <div class="bar-fill" style="width:${pct}%; background:linear-gradient(90deg,#10b981,#f6e08d);"></div>
         </div>
 
-        <!-- 군적금 자동 납입 -->
+        <!-- 군적금 자동 납입 (첫 납입월 기준 자동 계산) -->
         <div class="sub-card">
-          <div class="row-between" style="margin-bottom:7px;">
+          <div class="row-between" style="margin-bottom:8px;">
             <div>
               <strong style="font-size:13px;">🏦 군적금 자동 납입</strong>
-              <div class="text-xs">매월 지정일이 지나면 자동 합산</div>
+              <div class="text-xs">첫 납입월부터 현재까지 금액 자동 계산</div>
             </div>
             <label class="switch">
               <input type="checkbox" ${fin.militarySaving.enabled ? 'checked' : ''} onchange="ML.toggleAutoSaving('militarySaving', this.checked)" />
               <span class="switch-slider"></span>
             </label>
           </div>
-          <div class="row-between">
+
+          <div class="row-between" style="margin-bottom:7px;">
+            <span class="text-xs">첫 납입월</span>
+            <input type="month" class="input-compact-month" value="${escHtml(fin.militarySaving.startMonth || getCurrentYM())}" max="${getCurrentYM()}" onchange="ML.setMilitaryStartMonth(this.value)" />
+          </div>
+
+          <div class="row-between" style="margin-bottom:7px;">
             <span class="text-xs">월 납입액 <span class="num-editable" onclick="ML.editAutoSaving('militarySaving', 'monthlyAmount')">${fin.militarySaving.monthlyAmount}만원</span></span>
             <span class="text-xs">매월 <span class="num-editable subtle" onclick="ML.editAutoSaving('militarySaving', 'depositDay')">${fin.militarySaving.depositDay}일</span></span>
+          </div>
+
+          <div class="row-between" style="padding-top:6px; border-top:1px solid var(--border);">
+            <span class="text-xs" style="color:var(--emerald); font-weight:600;">
+              ${fin.militarySaving.enabled ? `자동 계산: ${milDue.length}회 · 총 ${milTotal.toLocaleString()}만원` : '자동 납입 일시정지됨'}
+            </span>
+            ${fin.militarySaving.enabled ? `<button class="btn btn-xs" onclick="ML.recalculateMilitarySavings(true)">↻ 재계산</button>` : ''}
           </div>
         </div>
 
@@ -1590,22 +1787,27 @@
         <div class="mt-12">
           <div class="row-between" style="margin-bottom:6px;">
             <span style="font-weight:700; font-size:13px;">📊 월별 저축액 기록</span>
-            <span class="text-xs">자동 + 수동 내역</span>
+            <span class="text-xs">총 ${recSorted.length}건</span>
           </div>
           ${chartHtml}
-          ${recSorted.length ? recSorted.slice(0, 12).map(rec => `
-            <div class="stat-row" style="padding:7px 9px; margin-bottom:5px;">
-              <div style="min-width:0;">
-                <strong style="font-size:12px;">${escHtml(rec.month)}</strong>
-                <span style="color:var(--emerald); font-weight:700; margin-left:6px;">+${rec.amount}만원</span>
-                <div class="text-xs">${escHtml(rec.memo || (rec.source === 'manual' ? '수동 저축' : '자동 적립'))}</div>
-              </div>
-              <div class="row-gap">
-                <button class="btn btn-xs" onclick="ML.openFinanceRecordModal('${rec.id}')">수정</button>
-                <button class="btn btn-xs btn-danger" onclick="ML.deleteFinanceRecord('${rec.id}')">✕</button>
-              </div>
-            </div>
-          `).join('') : '<div class="empty-msg">월별 저축 내역이 아직 없습니다.</div>'}
+          <div style="max-height:260px; overflow-y:auto; padding-right:2px;">
+            ${recSorted.length ? recSorted.map(rec => {
+              const rid = escHtml(rec.id);
+              return `
+                <div class="stat-row" style="padding:7px 9px; margin-bottom:5px;">
+                  <div style="min-width:0;">
+                    <strong style="font-size:12px;">${escHtml(rec.month)}</strong>
+                    <span style="color:var(--emerald); font-weight:700; margin-left:6px;">+${rec.amount}만원</span>
+                    <div class="text-xs">${escHtml(rec.memo || (rec.source === 'manual' ? '수동 저축' : '자동 적립'))}</div>
+                  </div>
+                  <div class="row-gap">
+                    <button class="btn btn-xs" onclick="ML.openFinanceRecordModal('${rid}')">수정</button>
+                    <button class="btn btn-xs btn-danger" onclick="ML.deleteFinanceRecord('${rid}')">✕</button>
+                  </div>
+                </div>
+              `;
+            }).join('') : '<div class="empty-msg">월별 저축 내역이 아직 없습니다.</div>'}
+          </div>
         </div>
       </div>
     `;
@@ -1614,42 +1816,44 @@
   function renderDischargeCard(pct) {
     const goals = state.discharge.goals || [];
     const goalsHtml = goals.length ? goals.map(g => {
+      const gid = escHtml(g.id);
       const ms = g.milestones || [];
       const doneCnt = ms.filter(m => m.done).length;
       const gpct = ms.length ? Math.round((doneCnt / ms.length) * 100) : 0;
 
       return `
-        <div class="sub-card" data-goal-id="${g.id}">
+        <div class="sub-card" data-goal-id="${gid}">
           <div class="row-between" style="margin-bottom:6px;">
             <div>
               <strong style="font-size:14px; color:#fecdd3;">✈️ ${escHtml(g.title)}</strong>
               <span class="text-xs" style="margin-left:5px;">(${doneCnt}/${ms.length} · ${gpct}%)</span>
             </div>
             <div class="row-gap">
-              <button class="btn btn-xs" onclick="ML.openGoalModal('${g.id}')">이름수정</button>
-              <button class="btn btn-xs btn-danger" onclick="ML.deleteGoal('${g.id}')">✕</button>
+              <button class="btn btn-xs" onclick="ML.openGoalModal('${gid}')">이름수정</button>
+              <button class="btn btn-xs btn-danger" onclick="ML.deleteGoal('${gid}')">✕</button>
             </div>
           </div>
           <div class="bar-track" style="margin-bottom:9px;">
             <div class="bar-fill" style="width:${gpct}%; background:linear-gradient(90deg,#fb7185,#f6e08d);"></div>
           </div>
 
-          <div class="milestone-list" data-goal-id="${g.id}">
-            ${ms.length ? ms.map((m, idx) => `
-              <div class="milestone-row" data-goal-id="${g.id}" data-ms-id="${m.id}" data-idx="${idx}">
-                <span class="drag-handle" title="길게 눌러 순서 드래그">≡</span>
-                <div class="check-circle ${m.done ? 'checked' : ''}" style="width:19px; height:19px; font-size:11px;" onclick="ML.toggleMilestone('${g.id}', '${m.id}')">${m.done ? '✓' : ''}</div>
-                <div class="milestone-text ${m.done ? 'done' : ''}" onclick="ML.openEditMilestoneModal('${g.id}', '${m.id}')">${escHtml(m.text)}</div>
-                <button class="btn btn-xs" style="padding:2px 5px;${idx === 0 ? 'opacity:0.3;' : ''}" onclick="ML.moveMilestone('${g.id}', ${idx}, -1)" ${idx === 0 ? 'disabled' : ''}>▲</button>
-                <button class="btn btn-xs" style="padding:2px 5px;${idx === ms.length - 1 ? 'opacity:0.3;' : ''}" onclick="ML.moveMilestone('${g.id}', ${idx}, 1)" ${idx === ms.length - 1 ? 'disabled' : ''}>▼</button>
-                <button class="btn btn-xs btn-danger" style="padding:2px 6px;" onclick="ML.deleteMilestone('${g.id}', '${m.id}')">✕</button>
-              </div>
-            `).join('') : '<div class="text-xs" style="padding:6px 2px;">아래에서 이 목표의 마일스톤을 추가하세요.</div>'}
+          <div class="milestone-list" data-goal-id="${gid}">
+            ${ms.length ? ms.map((m, idx) => {
+              const mid = escHtml(m.id);
+              return `
+                <div class="milestone-row" data-goal-id="${gid}" data-ms-id="${mid}" data-idx="${idx}">
+                  <span class="drag-handle" title="꾹 눌러 순서 이동">≡</span>
+                  <button type="button" class="check-circle ${m.done ? 'checked' : ''}" aria-label="완료 토글" onclick="event.stopPropagation(); ML.toggleMilestone('${gid}', '${mid}')">${m.done ? '✓' : ''}</button>
+                  <div class="milestone-text ${m.done ? 'done' : ''}" onclick="ML.onMilestoneTextTap('${gid}', '${mid}')">${escHtml(m.text)}</div>
+                  <button type="button" class="btn btn-xs btn-danger" style="padding:3px 7px;" onclick="event.stopPropagation(); ML.deleteMilestone('${gid}', '${mid}')">✕</button>
+                </div>
+              `;
+            }).join('') : '<div class="text-xs" style="padding:6px 2px;">아래에서 이 목표의 마일스톤을 추가하세요.</div>'}
           </div>
 
           <div class="row-gap mt-8">
-            <input id="ms-input-${g.id}" class="input" style="padding:7px 10px;" placeholder="새 마일스톤 입력..." onkeydown="if(event.key==='Enter') ML.addMilestone('${g.id}')" />
-            <button class="btn btn-sm btn-gold" onclick="ML.addMilestone('${g.id}')">추가</button>
+            <input id="ms-input-${gid}" class="input" style="padding:7px 10px;" placeholder="새 마일스톤 입력..." onkeydown="if(event.key==='Enter') ML.addMilestone('${gid}')" />
+            <button class="btn btn-sm btn-gold" onclick="ML.addMilestone('${gid}')">추가</button>
           </div>
         </div>
       `;
@@ -1662,7 +1866,7 @@
           <button class="btn btn-xs btn-gold" onclick="ML.openGoalModal()">+ 목표 추가</button>
         </div>
         <div class="text-xs" style="margin-bottom:9px;">
-          목표별로 마일스톤을 분류하고 <strong>≡ 드래그</strong> 또는 <strong>▲/▼ 버튼</strong>으로 순서를 바꿀 수 있습니다.
+          항목을 <strong>꾹 누른 채 위아래로 드래그</strong>하면 스크롤하며 자유롭게 순서를 바꿀 수 있습니다.
         </div>
         ${goalsHtml}
       </div>
@@ -1680,83 +1884,175 @@
       renderFinanceCard(prog.finance) +
       renderDischargeCard(prog.discharge);
 
-    bindFitnessGraphDrag();
-    bindMilestoneDragHandles();
+    attachHorizontalDragScroll(document.getElementById('fitness-graph-scroller'));
+    attachHorizontalDragScroll(document.getElementById('finance-graph-scroller'));
+    bindMilestoneLongPressReorder();
   }
 
-  // Horizontal mouse/touch drag scrolling for Fitness Trend Graph
-  function bindFitnessGraphDrag() {
-    const scroller = document.getElementById('fitness-graph-scroller');
-    if (!scroller) return;
-    // Scroll to latest record on the right by default
-    scroller.scrollLeft = scroller.scrollWidth;
+  // =========================================================================
+  // LONG-PRESS DRAG & AUTO-SCROLL REORDERING FOR DISCHARGE MILESTONES
+  // =========================================================================
+  let suppressNextMilestoneTap = false;
 
-    let isDown = false, startX = 0, startScroll = 0;
-    scroller.addEventListener('mousedown', (e) => {
-      isDown = true;
-      startX = e.pageX - scroller.offsetLeft;
-      startScroll = scroller.scrollLeft;
-    });
-    window.addEventListener('mouseup', () => { isDown = false; });
-    scroller.addEventListener('mousemove', (e) => {
-      if (!isDown) return;
-      e.preventDefault();
-      const x = e.pageX - scroller.offsetLeft;
-      scroller.scrollLeft = startScroll - (x - startX) * 1.3;
-    });
-  }
+  function bindMilestoneLongPressReorder() {
+    document.querySelectorAll('.milestone-row').forEach(row => {
+      const list = row.closest('.milestone-list');
+      if (!list) return;
 
-  // Touch & Pointer Drag-and-Drop Reordering for Discharge Milestones (≡ handle)
-  function bindMilestoneDragHandles() {
-    document.querySelectorAll('.milestone-row .drag-handle').forEach(handle => {
-      handle.addEventListener('pointerdown', (e) => {
-        const row = handle.closest('.milestone-row');
-        const list = handle.closest('.milestone-list');
-        if (!row || !list) return;
-        const goalId = row.dataset.goalId;
-        let currentIdx = parseInt(row.dataset.idx, 10);
+      let pressTimer = null;
+      let dragActive = false;
+      let movedDuringDrag = false;
+      let startX = 0;
+      let startY = 0;
+      let lastClientY = 0;
+      let scrollRaf = null;
+      const goalId = row.dataset.goalId;
 
-        e.preventDefault();
-        handle.setPointerCapture(e.pointerId);
-        row.classList.add('dragging');
+      function getCurrentIndex() {
+        return Array.from(list.querySelectorAll('.milestone-row')).indexOf(row);
+      }
 
-        function onMove(ev) {
-          const rows = Array.from(list.querySelectorAll('.milestone-row'));
-          for (let i = 0; i < rows.length; i++) {
-            const rect = rows[i].getBoundingClientRect();
-            const mid = rect.top + rect.height / 2;
-            if (ev.clientY < mid && i < currentIdx) {
-              swapMilestoneSilent(goalId, currentIdx, i);
-              list.insertBefore(row, rows[i]);
-              currentIdx = i;
-              break;
-            } else if (ev.clientY > mid && i > currentIdx) {
-              swapMilestoneSilent(goalId, currentIdx, i);
-              list.insertBefore(row, rows[i].nextSibling);
-              currentIdx = i;
-              break;
-            }
+      function trySwapAtY(clientY) {
+        const rows = Array.from(list.querySelectorAll('.milestone-row'));
+        const curIdx = rows.indexOf(row);
+        if (curIdx < 0) return;
+
+        for (let i = 0; i < rows.length; i++) {
+          if (i === curIdx) continue;
+          const rect = rows[i].getBoundingClientRect();
+          const mid = rect.top + rect.height / 2;
+          if (clientY < mid && i < curIdx) {
+            swapMilestoneSilent(goalId, curIdx, i);
+            list.insertBefore(row, rows[i]);
+            movedDuringDrag = true;
+            if (navigator.vibrate) navigator.vibrate(10);
+            break;
+          } else if (clientY > mid && i > curIdx) {
+            swapMilestoneSilent(goalId, curIdx, i);
+            list.insertBefore(row, rows[i].nextSibling);
+            movedDuringDrag = true;
+            if (navigator.vibrate) navigator.vibrate(10);
+            break;
           }
         }
+      }
 
-        function onUp() {
+      function autoScrollLoop() {
+        if (!dragActive) return;
+        const topZone = 95;
+        const botZone = window.innerHeight - 95;
+        if (lastClientY < topZone) {
+          const speed = Math.max(3, Math.round(((topZone - lastClientY) / topZone) * 14));
+          window.scrollBy(0, -speed);
+          trySwapAtY(lastClientY);
+        } else if (lastClientY > botZone) {
+          const speed = Math.max(3, Math.round(((lastClientY - botZone) / 95) * 14));
+          window.scrollBy(0, speed);
+          trySwapAtY(lastClientY);
+        }
+        scrollRaf = requestAnimationFrame(autoScrollLoop);
+      }
+
+      function activateDrag() {
+        dragActive = true;
+        movedDuringDrag = false;
+        isMilestoneDragging = true;
+        suppressNextMilestoneTap = true;
+        hideFloatingNav();
+        row.classList.add('dragging');
+        if (navigator.vibrate) navigator.vibrate(25);
+        scrollRaf = requestAnimationFrame(autoScrollLoop);
+      }
+
+      function endDrag() {
+        clearTimeout(pressTimer);
+        pressTimer = null;
+        if (scrollRaf) {
+          cancelAnimationFrame(scrollRaf);
+          scrollRaf = null;
+        }
+        if (dragActive) {
+          dragActive = false;
+          isMilestoneDragging = false;
           row.classList.remove('dragging');
-          handle.removeEventListener('pointermove', onMove);
-          handle.removeEventListener('pointerup', onUp);
-          handle.removeEventListener('pointercancel', onUp);
-          saveState();
-          renderThemes();
+          if (movedDuringDrag) {
+            saveState();
+            renderThemes();
+            showToast('✈️ 마일스톤 순서를 변경했습니다.');
+          }
+          setTimeout(() => { suppressNextMilestoneTap = false; }, 120);
+        }
+      }
+
+      // ---- TOUCH EVENTS (Mobile Long-Press + Scroll) ----
+      row.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) return;
+        if (e.target.closest('.check-circle, button, input')) return;
+        const touch = e.touches[0];
+        startX = touch.clientX;
+        startY = touch.clientY;
+        lastClientY = touch.clientY;
+        const delay = e.target.closest('.drag-handle') ? 90 : 300;
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => activateDrag(), delay);
+      }, { passive: true });
+
+      row.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        lastClientY = touch.clientY;
+        if (!dragActive) {
+          // 아직 꾹 누르기가 완료되기 전에 손가락이 움직이면 일반 페이지 스크롤로 양보
+          if (Math.hypot(touch.clientX - startX, touch.clientY - startY) > 10) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          }
+          return;
+        }
+        e.preventDefault();
+        trySwapAtY(touch.clientY);
+      }, { passive: false });
+
+      row.addEventListener('touchend', endDrag);
+      row.addEventListener('touchcancel', endDrag);
+
+      // ---- MOUSE EVENTS (PC Long-Press / Handle Drag) ----
+      row.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        if (e.target.closest('.check-circle, button, input')) return;
+        startX = e.clientX;
+        startY = e.clientY;
+        lastClientY = e.clientY;
+        const delay = e.target.closest('.drag-handle') ? 60 : 280;
+
+        function onMouseMove(ev) {
+          lastClientY = ev.clientY;
+          if (!dragActive) {
+            if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) {
+              clearTimeout(pressTimer);
+              pressTimer = null;
+            }
+            return;
+          }
+          ev.preventDefault();
+          trySwapAtY(ev.clientY);
+        }
+        function onMouseUp() {
+          document.removeEventListener('mousemove', onMouseMove);
+          document.removeEventListener('mouseup', onMouseUp);
+          endDrag();
         }
 
-        handle.addEventListener('pointermove', onMove);
-        handle.addEventListener('pointerup', onUp);
-        handle.addEventListener('pointercancel', onUp);
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(() => activateDrag(), delay);
       });
     });
   }
 
   function swapMilestoneSilent(goalId, fromIdx, toIdx) {
-    const g = state.discharge.goals.find(x => x.id === goalId);
+    const g = state.discharge.goals.find(x => sameId(x.id, goalId));
     if (!g) return;
     const [item] = g.milestones.splice(fromIdx, 1);
     g.milestones.splice(toIdx, 0, item);
@@ -1879,7 +2175,6 @@
     const big3 = Math.max(0, Number(document.getElementById('fl-big3').value) || 0);
 
     state.fitness.history.push({ id: uid('fh'), date, pushups, situps, run3kmSec, big3 });
-    // Sync latest current values if recording today or newest
     state.fitness.pushups = pushups;
     state.fitness.situps = situps;
     state.fitness.run3kmSec = run3kmSec;
@@ -1890,13 +2185,33 @@
   }
 
   function deleteFitnessLog(id) {
-    state.fitness.history = state.fitness.history.filter(h => h.id !== id);
+    state.fitness.history = state.fitness.history.filter(h => !sameId(h.id, id));
     saveState();
     renderThemes();
     showToast('측정 기록을 삭제했습니다.');
   }
 
-  // ---- Reading Actions ----
+  // ---- Reading Actions (Auto-Archive on Complete + Bulletproof Delete) ----
+  function archiveCompletedBook(book) {
+    if (!book) return;
+    state.reading.books = state.reading.books.filter(b => !sameId(b.id, book.id));
+    if (!Array.isArray(state.reading.logs)) state.reading.logs = [];
+    state.reading.logs.unshift({
+      id: uid('rl'),
+      bookTitle: book.title || '제목 없음',
+      author: book.author || '',
+      totalPages: Number(book.totalPages || 0),
+      rating: Number(book.rating || 0),
+      text: '',
+      date: getTodayStr(),
+      isCompletedBook: true
+    });
+    if (global.MilliSky) global.MilliSky.triggerStarBurst();
+    saveState();
+    renderThemes();
+    showToast(`🎉 『${book.title}』 완독! 독서 기록으로 자동 이동했습니다.`);
+  }
+
   function editTargetBooks() {
     openNumModal({
       title: '전역 전 독서 목표 권수',
@@ -1910,7 +2225,7 @@
   }
 
   function openBookModal(editId = null) {
-    const existing = editId ? state.reading.books.find(b => b.id === editId) : null;
+    const existing = editId ? state.reading.books.find(b => sameId(b.id, editId)) : null;
     openEditModal(existing ? '도서 정보 수정' : '새 책 추가', `
       <div class="form-field">
         <label class="form-label">책 제목 (필수)</label>
@@ -1946,7 +2261,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
-        <button class="btn btn-primary btn-full" onclick="ML.submitBook('${editId || ''}')">${existing ? '수정 완료' : '책 추가'}</button>
+        <button class="btn btn-primary btn-full" onclick="ML.submitBook('${escHtml(editId || '')}')">${existing ? '수정 완료' : '책 추가'}</button>
       </div>
     `);
   }
@@ -1960,51 +2275,61 @@
     if (!title) { showToast('책 제목을 입력해 주세요.'); return; }
     if (!assertSafeText(title + ' ' + author, '도서 정보')) return;
 
+    let targetBook = null;
     if (editId) {
-      const b = state.reading.books.find(x => x.id === editId);
-      if (b) {
-        b.title = title;
-        b.author = author;
-        b.totalPages = totalPages;
-        b.currentPage = Math.min(totalPages, currentPage);
-        b.rating = rating;
-        b.completed = b.currentPage >= b.totalPages;
+      targetBook = state.reading.books.find(x => sameId(x.id, editId));
+      if (targetBook) {
+        targetBook.title = title;
+        targetBook.author = author;
+        targetBook.totalPages = totalPages;
+        targetBook.currentPage = Math.min(totalPages, currentPage);
+        targetBook.rating = rating;
       }
     } else {
-      state.reading.books.push({
+      targetBook = {
         id: uid('bk'),
         title,
         author,
         totalPages,
         currentPage: Math.min(totalPages, currentPage),
         rating,
-        completed: currentPage >= totalPages
-      });
+        completed: false
+      };
+      state.reading.books.push(targetBook);
     }
-    saveState();
+
     closeEditModal();
+    if (targetBook && targetBook.currentPage >= targetBook.totalPages) {
+      archiveCompletedBook(targetBook);
+      return;
+    }
+
+    saveState();
     renderThemes();
     showToast(editId ? '도서 정보를 수정했습니다.' : '📚 새 책이 등록되었습니다.');
   }
 
   function deleteBook(id) {
-    state.reading.books = state.reading.books.filter(b => b.id !== id);
+    state.reading.books = state.reading.books.filter(b => !sameId(b.id, id));
     saveState();
     renderThemes();
     showToast('도서를 삭제했습니다.');
   }
 
   function stepBookPage(id, delta) {
-    const b = state.reading.books.find(x => x.id === id);
+    const b = state.reading.books.find(x => sameId(x.id, id));
     if (!b) return;
     b.currentPage = Math.max(0, Math.min(b.totalPages, b.currentPage + delta));
-    b.completed = b.currentPage >= b.totalPages;
+    if (b.currentPage >= b.totalPages) {
+      archiveCompletedBook(b);
+      return;
+    }
     saveState();
     renderThemes();
   }
 
   function editBookPage(id, field) {
-    const b = state.reading.books.find(x => x.id === id);
+    const b = state.reading.books.find(x => sameId(x.id, id));
     if (!b) return;
     openNumModal({
       title: field === 'currentPage' ? `『${b.title}』 읽은 쪽수` : `『${b.title}』 전체 쪽수`,
@@ -2015,34 +2340,42 @@
       integer: true,
       onConfirm: (v) => {
         b[field] = v;
-        if (b.currentPage > b.totalPages) b.currentPage = b.totalPages;
-        b.completed = b.currentPage >= b.totalPages;
+        if (b.currentPage >= b.totalPages) {
+          b.currentPage = b.totalPages;
+          archiveCompletedBook(b);
+          return;
+        }
         saveState();
         renderThemes();
       }
     });
   }
 
-  function toggleBookCompleted(id) {
-    const b = state.reading.books.find(x => x.id === id);
+  function completeBook(id) {
+    const b = state.reading.books.find(x => sameId(x.id, id));
     if (!b) return;
-    b.completed = !b.completed;
-    if (b.completed) b.currentPage = b.totalPages;
-    saveState();
-    renderThemes();
+    b.currentPage = b.totalPages;
+    archiveCompletedBook(b);
   }
 
   function setBookRating(id, starVal) {
-    const b = state.reading.books.find(x => x.id === id);
+    const b = state.reading.books.find(x => sameId(x.id, id));
     if (!b) return;
-    // Tap same integer star again to toggle .5 half-star!
     b.rating = (b.rating === starVal) ? Math.max(0.5, starVal - 0.5) : starVal;
     saveState();
     renderThemes();
   }
 
+  function setReadingLogRating(id, starVal) {
+    const l = (state.reading.logs || []).find(x => sameId(x.id, id));
+    if (!l) return;
+    l.rating = (l.rating === starVal) ? Math.max(0.5, starVal - 0.5) : starVal;
+    saveState();
+    renderThemes();
+  }
+
   function openReadingLogModal(editId = null) {
-    const existing = editId ? (state.reading.logs || []).find(l => l.id === editId) : null;
+    const existing = editId ? (state.reading.logs || []).find(l => sameId(l.id, editId)) : null;
     const bookNames = state.reading.books.map(b => b.title);
     const defaultBook = existing?.bookTitle || bookNames[0] || '';
     openEditModal(existing ? '독서 기록 수정' : '독서 기록 · 서평 작성', `
@@ -2067,7 +2400,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
-        <button class="btn btn-primary btn-full" onclick="ML.submitReadingLog('${editId || ''}')">저장</button>
+        <button class="btn btn-primary btn-full" onclick="ML.submitReadingLog('${escHtml(editId || '')}')">저장</button>
       </div>
     `);
   }
@@ -2076,15 +2409,24 @@
     const bookTitle = document.getElementById('rl-book').value.trim();
     const rating = Number(document.getElementById('rl-rating').value) || 0;
     const text = document.getElementById('rl-text').value.trim();
-    if (!text) { showToast('독서 기록 내용을 입력해 주세요.'); return; }
+    if (!editId && !text) { showToast('독서 기록 내용을 입력해 주세요.'); return; }
     if (!assertSafeText(bookTitle + ' ' + text, '독서 기록')) return;
 
     if (!Array.isArray(state.reading.logs)) state.reading.logs = [];
     if (editId) {
-      const l = state.reading.logs.find(x => x.id === editId);
-      if (l) { l.bookTitle = bookTitle; l.rating = rating; l.text = text; }
+      const l = state.reading.logs.find(x => sameId(x.id, editId));
+      if (l) { l.bookTitle = bookTitle || l.bookTitle; l.rating = rating; l.text = text; }
     } else {
-      state.reading.logs.unshift({ id: uid('rl'), bookTitle, rating, text, date: getTodayStr() });
+      state.reading.logs.unshift({
+        id: uid('rl'),
+        bookTitle,
+        author: '',
+        totalPages: 0,
+        rating,
+        text,
+        date: getTodayStr(),
+        isCompletedBook: false
+      });
     }
     saveState();
     closeEditModal();
@@ -2093,7 +2435,7 @@
   }
 
   function deleteReadingLog(id) {
-    state.reading.logs = (state.reading.logs || []).filter(l => l.id !== id);
+    state.reading.logs = (state.reading.logs || []).filter(l => !sameId(l.id, id));
     saveState();
     renderThemes();
     showToast('독서 기록을 삭제했습니다.');
@@ -2101,7 +2443,7 @@
 
   // ---- Learning (학습) Actions ----
   function openLearningModal(editId = null) {
-    const ex = editId ? state.learning.items.find(i => i.id === editId) : null;
+    const ex = editId ? state.learning.items.find(i => sameId(i.id, editId)) : null;
     const stdUnits = ['강', 'day', '챕터', 'page'];
     const isCustom = ex && !stdUnits.includes(ex.unit);
     openEditModal(ex ? '학습 항목 수정' : '새 강의 / 교재 추가', `
@@ -2143,7 +2485,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
-        <button class="btn btn-primary btn-full" onclick="ML.submitLearningItem('${editId || ''}')">${ex ? '수정' : '등록'}</button>
+        <button class="btn btn-primary btn-full" onclick="ML.submitLearningItem('${escHtml(editId || '')}')">${ex ? '수정' : '등록'}</button>
       </div>
     `);
   }
@@ -2162,7 +2504,7 @@
     if (!assertSafeText(title + ' ' + unit, '학습 항목')) return;
 
     if (editId) {
-      const it = state.learning.items.find(x => x.id === editId);
+      const it = state.learning.items.find(x => sameId(x.id, editId));
       if (it) Object.assign(it, { type, title, unit, current: Math.min(total, current), total, targetDate });
     } else {
       state.learning.items.push({ id: uid('lr'), type, title, unit, current: Math.min(total, current), total, targetDate });
@@ -2174,13 +2516,13 @@
   }
 
   function deleteLearningItem(id) {
-    state.learning.items = state.learning.items.filter(x => x.id !== id);
+    state.learning.items = state.learning.items.filter(x => !sameId(x.id, id));
     saveState();
     renderThemes();
   }
 
   function stepLearning(id, delta) {
-    const it = state.learning.items.find(x => x.id === id);
+    const it = state.learning.items.find(x => sameId(x.id, id));
     if (!it) return;
     it.current = Math.max(0, Math.min(it.total, it.current + delta));
     saveState();
@@ -2188,7 +2530,7 @@
   }
 
   function editLearningNum(id, field) {
-    const it = state.learning.items.find(x => x.id === id);
+    const it = state.learning.items.find(x => sameId(x.id, id));
     if (!it) return;
     openNumModal({
       title: `${it.title} (${field === 'current' ? '현재 진도' : '전체 분량'})`,
@@ -2217,13 +2559,30 @@
     });
   }
 
+  function setMilitaryStartMonth(ym) {
+    if (!ym) return;
+    state.finance.militarySaving.startMonth = ym;
+    if (state.finance.militarySaving.enabled) {
+      recalculateMilitarySavings(true);
+    } else {
+      saveState();
+      showToast('첫 납입월이 저장되었습니다. 스위치를 켜면 자동 계산됩니다.');
+    }
+    renderThemes();
+  }
+
   function toggleAutoSaving(key, checked) {
     state.finance[key].enabled = checked;
     if (checked && !state.finance[key].startMonth) {
       state.finance[key].startMonth = getCurrentYM();
     }
     saveState();
-    if (checked) processAutoSavings(false);
+    if (key === 'militarySaving') {
+      if (checked) recalculateMilitarySavings(true);
+      else showToast('군적금 자동 납입을 일시정지했습니다.');
+    } else if (checked) {
+      processAutoSavings(false);
+    }
     renderThemes();
   }
 
@@ -2240,14 +2599,18 @@
       onConfirm: (v) => {
         state.finance[key][field] = v;
         saveState();
-        processAutoSavings(false);
+        if (key === 'militarySaving' && state.finance.militarySaving.enabled) {
+          recalculateMilitarySavings(true);
+        } else {
+          processAutoSavings(false);
+        }
         renderThemes();
       }
     });
   }
 
   function openFinanceRecordModal(editId = null) {
-    const ex = editId ? state.finance.monthlyRecords.find(r => r.id === editId) : null;
+    const ex = editId ? state.finance.monthlyRecords.find(r => sameId(r.id, editId)) : null;
     openEditModal(ex ? '월별 저축 기록 수정' : '월별 저축 기록 추가', `
       <div class="form-field">
         <label class="form-label">연-월 (YYYY-MM)</label>
@@ -2266,7 +2629,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
-        <button class="btn btn-primary btn-full" onclick="ML.submitFinanceRecord('${editId || ''}')">저장</button>
+        <button class="btn btn-primary btn-full" onclick="ML.submitFinanceRecord('${escHtml(editId || '')}')">저장</button>
       </div>
     `);
   }
@@ -2278,7 +2641,7 @@
     if (!assertSafeText(memo, '저축 메모')) return;
 
     if (editId) {
-      const rec = state.finance.monthlyRecords.find(x => x.id === editId);
+      const rec = state.finance.monthlyRecords.find(x => sameId(x.id, editId));
       if (rec) {
         const diff = amount - Number(rec.amount || 0);
         state.finance.currentAmount = Math.max(0, Math.round((state.finance.currentAmount + diff) * 10) / 10);
@@ -2297,10 +2660,10 @@
   }
 
   function deleteFinanceRecord(id) {
-    const rec = state.finance.monthlyRecords.find(x => x.id === id);
+    const rec = state.finance.monthlyRecords.find(x => sameId(x.id, id));
     if (rec) {
       state.finance.currentAmount = Math.max(0, Math.round((state.finance.currentAmount - Number(rec.amount || 0)) * 10) / 10);
-      state.finance.monthlyRecords = state.finance.monthlyRecords.filter(x => x.id !== id);
+      state.finance.monthlyRecords = state.finance.monthlyRecords.filter(x => !sameId(x.id, id));
       saveState();
       renderThemes();
       showToast('저축 기록을 삭제하고 총액에 반영했습니다.');
@@ -2309,7 +2672,7 @@
 
   // ---- Discharge (전역 준비) Actions ----
   function openGoalModal(editId = null) {
-    const ex = editId ? state.discharge.goals.find(g => g.id === editId) : null;
+    const ex = editId ? state.discharge.goals.find(g => sameId(g.id, editId)) : null;
     openEditModal(ex ? '전역 목표 이름 수정' : '새 전역 준비 목표 추가', `
       <div class="form-field">
         <label class="form-label">목표명</label>
@@ -2317,7 +2680,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
-        <button class="btn btn-primary btn-full" onclick="ML.submitGoal('${editId || ''}')">저장</button>
+        <button class="btn btn-primary btn-full" onclick="ML.submitGoal('${escHtml(editId || '')}')">저장</button>
       </div>
     `);
   }
@@ -2328,7 +2691,7 @@
     if (!assertSafeText(title, '전역 목표')) return;
 
     if (editId) {
-      const g = state.discharge.goals.find(x => x.id === editId);
+      const g = state.discharge.goals.find(x => sameId(x.id, editId));
       if (g) g.title = title;
     } else {
       state.discharge.goals.push({ id: uid('dg'), title, milestones: [] });
@@ -2340,7 +2703,7 @@
 
   function deleteGoal(id) {
     if (!confirm('이 목표와 하위 마일스톤을 삭제할까요?')) return;
-    state.discharge.goals = state.discharge.goals.filter(g => g.id !== id);
+    state.discharge.goals = state.discharge.goals.filter(g => !sameId(g.id, id));
     saveState();
     renderThemes();
   }
@@ -2351,7 +2714,7 @@
     const text = inp.value.trim();
     if (!text) return;
     if (!assertSafeText(text, '마일스톤')) return;
-    const g = state.discharge.goals.find(x => x.id === goalId);
+    const g = state.discharge.goals.find(x => sameId(x.id, goalId));
     if (!g) return;
     g.milestones.push({ id: uid('ms'), text, done: false });
     saveState();
@@ -2359,17 +2722,22 @@
   }
 
   function toggleMilestone(goalId, msId) {
-    const g = state.discharge.goals.find(x => x.id === goalId);
-    const m = g?.milestones.find(x => x.id === msId);
+    const g = state.discharge.goals.find(x => sameId(x.id, goalId));
+    const m = g?.milestones.find(x => sameId(x.id, msId));
     if (!m) return;
     m.done = !m.done;
     saveState();
     renderThemes();
   }
 
+  function onMilestoneTextTap(goalId, msId) {
+    if (suppressNextMilestoneTap) return;
+    openEditMilestoneModal(goalId, msId);
+  }
+
   function openEditMilestoneModal(goalId, msId) {
-    const g = state.discharge.goals.find(x => x.id === goalId);
-    const m = g?.milestones.find(x => x.id === msId);
+    const g = state.discharge.goals.find(x => sameId(x.id, goalId));
+    const m = g?.milestones.find(x => sameId(x.id, msId));
     if (!m) return;
     openEditModal('마일스톤 내용 수정', `
       <div class="form-field">
@@ -2378,7 +2746,7 @@
       </div>
       <div class="modal-actions">
         <button class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
-        <button class="btn btn-primary btn-full" onclick="ML.submitEditMilestone('${goalId}', '${msId}')">수정</button>
+        <button class="btn btn-primary btn-full" onclick="ML.submitEditMilestone('${escHtml(goalId)}', '${escHtml(msId)}')">수정</button>
       </div>
     `);
   }
@@ -2387,36 +2755,33 @@
     const text = document.getElementById('ms-edit-text').value.trim();
     if (!text) return;
     if (!assertSafeText(text, '마일스톤')) return;
-    const g = state.discharge.goals.find(x => x.id === goalId);
-    const m = g?.milestones.find(x => x.id === msId);
+    const g = state.discharge.goals.find(x => sameId(x.id, goalId));
+    const m = g?.milestones.find(x => sameId(x.id, msId));
     if (m) m.text = text;
     saveState();
     closeEditModal();
     renderThemes();
   }
 
-  function moveMilestone(goalId, idx, dir) {
-    const g = state.discharge.goals.find(x => x.id === goalId);
-    if (!g) return;
-    const target = idx + dir;
-    if (target < 0 || target >= g.milestones.length) return;
-    const [item] = g.milestones.splice(idx, 1);
-    g.milestones.splice(target, 0, item);
-    saveState();
-    renderThemes();
-  }
-
   function deleteMilestone(goalId, msId) {
-    const g = state.discharge.goals.find(x => x.id === goalId);
+    const g = state.discharge.goals.find(x => sameId(x.id, goalId));
     if (!g) return;
-    g.milestones = g.milestones.filter(x => x.id !== msId);
+    g.milestones = g.milestones.filter(x => !sameId(x.id, msId));
     saveState();
     renderThemes();
   }
 
   // =========================================================================
-  // TAB 3: CALENDAR & SCHEDULES & WEEKLY REPORT
+  // TAB 3: CALENDAR & MULTI-DAY SCHEDULES & WEEKLY REPORT
   // =========================================================================
+  function getSchedulesCoveringDate(ds) {
+    return (state.schedules || []).filter(s => {
+      const start = s.date;
+      const end = (s.endDate && s.endDate > start) ? s.endDate : start;
+      return start <= ds && ds <= end;
+    });
+  }
+
   function renderCalendar() {
     document.getElementById('cal-month-label').textContent = `${calYear}년 ${calMonth + 1}월`;
     const grid = document.getElementById('cal-grid');
@@ -2433,28 +2798,57 @@
       const ds = `${calYear}-${pad2(calMonth + 1)}-${pad2(day)}`;
       const log = state.dailyLogs[ds];
       const hasStar = log && ((log.blocks || []).some(b => b.done) || (log.reflection && log.reflection.trim()));
+      const dayScheds = getSchedulesCoveringDate(ds);
       const cls = ['cal-cell'];
       if (ds === todayStr) cls.push('today');
       if (ds === selectedCalDate) cls.push('selected');
+
+      let schedBarHtml = '';
+      if (dayScheds.length > 0) {
+        const s = dayScheds[0];
+        const end = (s.endDate && s.endDate > s.date) ? s.endDate : s.date;
+        let spanCls = '';
+        if (end > s.date) {
+          if (ds === s.date) spanCls = 'span-start';
+          else if (ds === end) spanCls = 'span-end';
+          else spanCls = 'span-mid';
+        }
+        schedBarHtml = `<span class="cal-sched-bar type-${escHtml(s.type)} ${spanCls}" title="${escHtml(s.title)}"></span>`;
+      }
+
       html += `
         <div class="${cls.join(' ')}" onclick="ML.selectCalDate('${ds}')">
           <span>${day}</span>
           ${hasStar ? '<span class="cal-star-dot"></span>' : ''}
+          ${schedBarHtml}
         </div>
       `;
     }
     grid.innerHTML = html;
 
-    // Selected Date Detail
+    // Selected Date Detail (Personal Schedules + Timeblocks + Reflection)
     const detailEl = document.getElementById('cal-day-detail');
     const log = state.dailyLogs[selectedCalDate] || { blocks: [], reflection: '' };
     const doneBlocks = (log.blocks || []).filter(b => b.done);
     const totalMin = doneBlocks.reduce((s, b) => s + Number(b.minutes || 0), 0);
+    const selScheds = getSchedulesCoveringDate(selectedCalDate);
+
+    const selSchedHtml = selScheds.length ? `
+      <div style="margin-bottom:8px;">
+        ${selScheds.map(s => {
+          const isMulti = s.endDate && s.endDate > s.date;
+          const rangeText = isMulti ? `${s.date.slice(5)} ~ ${s.endDate.slice(5)} (${daysInclusive(s.date, s.endDate)}일간)` : s.date.slice(5);
+          return `<div class="text-xs" style="padding:5px 8px; border-radius:8px; background:rgba(52,211,153,0.12); border:1px solid rgba(52,211,153,0.3); color:#a7f3d0; margin-bottom:4px;">📌 <strong>${escHtml(s.title)}</strong> · ${escHtml(s.type)} (${rangeText})</div>`;
+        }).join('')}
+      </div>
+    ` : '';
+
     detailEl.innerHTML = `
       <div class="card-head">
         <h3 class="card-title">✨ ${selectedCalDate} 기록</h3>
         <span class="text-xs" style="color:var(--gold);">완료 ${doneBlocks.length}개 · ${totalMin}분</span>
       </div>
+      ${selSchedHtml}
       ${(log.blocks || []).length ? log.blocks.map(b => {
         const m = THEME_META[b.theme] || THEME_META.fitness;
         return `<div class="text-xs" style="margin-bottom:4px; color:${b.done ? '#e2e8f0' : '#64748b'};">${b.done ? '✓' : '○'} ${m.icon} ${escHtml(b.title)} (${b.minutes}분)</div>`;
@@ -2464,24 +2858,29 @@
       </div>
     `;
 
-    // Schedules
+    // Schedules list (single & multi-day)
     const schedWrap = document.getElementById('sched-list');
     const sorted = [...(state.schedules || [])].sort((a, b) => a.date.localeCompare(b.date));
     schedWrap.innerHTML = sorted.length ? sorted.map(s => {
-      const diff = calcDDay(s.date);
+      const sid = escHtml(s.id);
+      const isMulti = s.endDate && s.endDate > s.date;
+      const dateText = isMulti
+        ? `${escHtml(s.date)} ~ ${escHtml(s.endDate)} (${daysInclusive(s.date, s.endDate)}일간)`
+        : escHtml(s.date);
+      const badge = formatScheduleStatusBadge(s);
       return `
         <div class="stat-row">
-          <div>
+          <div style="min-width:0;">
             <strong>${escHtml(s.title)}</strong>
-            <span class="text-xs" style="margin-left:5px;">${escHtml(s.type)} · ${escHtml(s.date)}</span>
+            <div class="text-xs">${escHtml(s.type)} · ${dateText}</div>
           </div>
-          <div class="row-gap">
-            <span class="grade-badge grade-특급">${formatDDayBadge(diff)}</span>
-            <button class="btn btn-xs btn-danger" onclick="ML.deleteSchedule('${s.id}')">✕</button>
+          <div class="row-gap" style="flex-shrink:0;">
+            <span class="grade-badge ${badge.cls}">${badge.text}</span>
+            <button class="btn btn-xs btn-danger" onclick="ML.deleteSchedule('${sid}')">✕</button>
           </div>
         </div>
       `;
-    }).join('') : '<div class="empty-msg">정기휴가, 자격증 시험일 등 개인 일정을 등록해 보세요.</div>';
+    }).join('') : '<div class="empty-msg">정기휴가(연일), 외박, 자격증 시험일 등 개인 일정을 등록해 보세요.</div>';
   }
 
   function moveCalMonth(delta) {
@@ -2496,21 +2895,41 @@
     renderCalendar();
   }
 
+  function onSchedStartChange(startVal) {
+    const endEl = document.getElementById('sched-end-date');
+    if (!endEl) return;
+    endEl.min = startVal || '';
+    if (endEl.value && startVal && endEl.value < startVal) {
+      endEl.value = '';
+    }
+  }
+
   function addSchedule() {
     const title = document.getElementById('sched-title').value.trim();
     const type = document.getElementById('sched-type').value;
     const date = document.getElementById('sched-date').value;
-    if (!title || !date) { showToast('일정 제목과 날짜를 입력해 주세요.'); return; }
+    const endDateRaw = (document.getElementById('sched-end-date')?.value || '').trim();
+
+    if (!title || !date) { showToast('일정 제목과 시작일을 입력해 주세요.'); return; }
+    if (endDateRaw && endDateRaw < date) {
+      showToast('종료일이 시작일보다 빠를 수 없습니다.');
+      return;
+    }
     if (!assertSafeText(title, '개인 일정')) return;
-    state.schedules.push({ id: uid('sc'), title, type, date });
+
+    const endDate = (endDateRaw && endDateRaw > date) ? endDateRaw : '';
+    state.schedules.push({ id: uid('sc'), title, type, date, endDate });
     document.getElementById('sched-title').value = '';
+    if (document.getElementById('sched-end-date')) {
+      document.getElementById('sched-end-date').value = '';
+    }
     saveState();
     renderCalendar();
-    showToast('📌 개인 일정이 추가되었습니다.');
+    showToast(endDate ? `📌 연일 일정(${daysInclusive(date, endDate)}일간)이 추가되었습니다.` : '📌 개인 일정이 추가되었습니다.');
   }
 
   function deleteSchedule(id) {
-    state.schedules = state.schedules.filter(s => s.id !== id);
+    state.schedules = state.schedules.filter(s => !sameId(s.id, id));
     saveState();
     renderCalendar();
   }
@@ -2521,7 +2940,6 @@
     btn.disabled = true;
     btn.textContent = '분석 중...';
 
-    // Collect last 7 days stats
     let weekMinutes = 0, activeDays = 0, completedBlocks = 0;
     const today = new Date(getTodayStr() + 'T00:00:00');
     for (let i = 0; i < 7; i++) {
@@ -2568,7 +2986,8 @@
 
     const key = global.MilliAI ? global.MilliAI.getApiKey() : '';
     document.getElementById('set-api-key').value = key;
-    document.getElementById('set-ai-status').textContent = key.length > 10 ? '✨ Gemini 연동됨' : '미연동 (로컬 모드)';
+    const info = global.MilliAI ? global.MilliAI.getModeInfo() : { statusText: '미연동 (로컬 모드)' };
+    document.getElementById('set-ai-status').textContent = info.statusText;
   }
 
   function updateServiceDates() {
@@ -2636,21 +3055,28 @@
     global.MilliAI.setApiKey(val);
     syncSkyAndHeader();
     renderSettings();
-    showToast(val ? '🔐 API 키가 내 기기 브라우저에 저장되었습니다.' : 'API 키를 삭제하고 로컬 모드로 전환했습니다.');
+    if (val) {
+      showToast('🔐 개인 API 키가 내 기기 브라우저에 저장되었습니다.');
+    } else {
+      const info = global.MilliAI.getModeInfo();
+      showToast(info.mode === 'shared'
+        ? '개인 키를 삭제했습니다. 공용 Gemini AI 모드로 작동합니다.'
+        : 'API 키를 삭제하고 로컬 모드로 전환했습니다.');
+    }
   }
 
   async function testApiKey() {
     const val = document.getElementById('set-api-key').value.trim();
-    if (!val) { showToast('먼저 Gemini API 키를 입력해 주세요.'); return; }
-    global.MilliAI.setApiKey(val);
+    if (val) global.MilliAI.setApiKey(val);
     const out = document.getElementById('api-test-result');
     out.style.display = 'block';
     out.style.color = '#93c5fd';
-    out.textContent = '연결 테스트 중...';
+    out.textContent = val ? '개인 API 키 연결 테스트 중...' : '공용 서버 AI 연결 테스트 중...';
     try {
       const res = await global.MilliAI.testConnection();
+      const viaLabel = res.via === 'server' ? '공용 서버' : '개인 키';
       out.style.color = '#6ee7b7';
-      out.textContent = `✓ 연결 성공 (${res.model}): “${res.text.trim()}”`;
+      out.textContent = `✓ ${viaLabel} 연결 성공 (${res.model}): “${res.text.trim()}”`;
       syncSkyAndHeader();
       renderSettings();
     } catch (err) {
@@ -2696,6 +3122,7 @@
     if (!confirm('모든 기록을 초기화할까요? (백업을 먼저 권장합니다)')) return;
     localStorage.removeItem(STORAGE_KEY);
     state = getDefaultState();
+    processAutoSavings(true);
     saveState();
     switchTab('home');
     showToast('전체 데이터를 초기화했습니다.');
@@ -2705,15 +3132,14 @@
   // BOOTSTRAP
   // =========================================================================
   function initApp() {
-    // Register PWA Service Worker
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // Auto-credit due savings (군적금 & 월 기본 자동저축)
+    // Save normalized v2.1 migrated IDs immediately so numeric IDs never persist
+    saveState();
     processAutoSavings(false);
 
-    // Init Main Sky Canvas (constellation click jumps directly to theme card)
     const skyCanvas = document.getElementById('main-sky-canvas');
     if (global.MilliSky && skyCanvas) {
       global.MilliSky.initMainSky(skyCanvas, (themeKey) => {
@@ -2724,9 +3150,16 @@
     initDragFloatingNav();
     renderHome();
     showIntro(false);
+
+    if (global.MilliAI && global.MilliAI.probeServerStatus) {
+      global.MilliAI.probeServerStatus().then(() => {
+        syncSkyAndHeader();
+        if (currentTab === 'settings') renderSettings();
+      });
+    }
   }
 
-  // Expose public handlers for HTML onclick attributes
+  // Public handlers
   global.ML = {
     dismissIntro,
     showFloatingNav,
@@ -2768,8 +3201,9 @@
     deleteBook,
     stepBookPage,
     editBookPage,
-    toggleBookCompleted,
+    completeBook,
     setBookRating,
+    setReadingLogRating,
     openReadingLogModal,
     submitReadingLog,
     deleteReadingLog,
@@ -2781,6 +3215,8 @@
     editLearningNum,
     // Finance
     editFinanceMain,
+    setMilitaryStartMonth,
+    recalculateMilitarySavings,
     toggleAutoSaving,
     editAutoSaving,
     openFinanceRecordModal,
@@ -2792,13 +3228,14 @@
     deleteGoal,
     addMilestone,
     toggleMilestone,
+    onMilestoneTextTap,
     openEditMilestoneModal,
     submitEditMilestone,
-    moveMilestone,
     deleteMilestone,
     // Calendar
     moveCalMonth,
     selectCalDate,
+    onSchedStartChange,
     addSchedule,
     deleteSchedule,
     generateWeeklyReport,
@@ -2817,7 +3254,6 @@
     resetAllData
   };
 
-  // Backward-compatible global switchTab
   global.switchTab = switchTab;
 
   document.addEventListener('DOMContentLoaded', initApp);

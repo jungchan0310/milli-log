@@ -1,5 +1,5 @@
-/* Milli-Log v2.0.2 Service Worker (Offline-Ready PWA, bypasses /api/) */
-const CACHE_NAME = 'milli-log-v2.0.2';
+/* Milli-Log v2.1.0 Service Worker (Offline-Ready PWA, bypasses /api/) */
+const CACHE_NAME = 'milli-log-v2.1.0';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,7 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = event.request.url;
-  if (url.includes('generativelanguage.googleapis.com')) {
+  if (url.includes('/api/') || url.includes('generativelanguage.googleapis.com')) {
     return;
   }
   if (event.request.method !== 'GET') return;

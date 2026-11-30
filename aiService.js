@@ -1,13 +1,14 @@
 /* ============================================================================
- * Milli-Log v2.0 — aiService.js
- * Dual Military Security Filter + Real Gemini API Integration (with Rule Fallback)
+ * Milli-Log v2.1 — aiService.js (Hybrid Shared Server + Personal Key)
+ * Priority: 1) Personal API Key (BYOK) -> 2) Shared Vercel /api/ai -> 3) Local Rule
+ * Dual Military Security Filter + Strict Timeblock Deduplication
  * ============================================================================ */
 (function (global) {
   'use strict';
 
   const API_KEY_STORAGE = 'milli_log_gemini_api_key';
+  const SERVER_ENDPOINT = './api/ai';
 
-  // 군사 보안 민감 키워드 목록 (입력 단계 + AI 외부 전송 직전 이중 검증)
   const SECURITY_KEYWORDS = [
     '사단', '여단', '연대', '대대', '중대', '소대', '분대', '군단', '사령부',
     '훈련', '유격', '혹한기', 'KCTC', '전술', '작전', '경계', '근무', '당직',
@@ -16,6 +17,9 @@
     '대대장', '소대장', '행군로', '좌표', '비문', '암호', '기밀', '지휘통제실',
     '상황실', '출동', '대기태세', '진돗개', '데프콘', '탄약고', '무기고'
   ];
+
+  let serverAiEnabled = false;
+  let serverChecked = false;
 
   function checkSecurity(text) {
     if (!text || typeof text !== 'string') return { safe: true, matches: [] };
@@ -57,21 +61,80 @@
     }
   }
 
-  function hasApiKey() {
+  function hasPersonalKey() {
     return getApiKey().length > 10;
   }
 
-  async function callGemini(prompt, { expectJson = false, temperature = 0.7 } = {}) {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-      throw new Error('NO_API_KEY');
-    }
+  function isServerAvailable() {
+    return serverAiEnabled;
+  }
 
-    // [이중 보안 필터] 외부 전송 직전 전체 페이로드 재검증
-    const secCheck = checkSecurity(prompt);
-    if (!secCheck.safe) {
-      throw new Error('SECURITY_BLOCK:' + secCheck.matches.join(', '));
+  function hasApiKey() {
+    return hasPersonalKey() || serverAiEnabled;
+  }
+
+  function getModeInfo() {
+    if (hasPersonalKey()) {
+      return { active: true, mode: 'personal', badge: '✨ 개인 AI', statusText: '✨ 개인 Gemini 키 연동됨' };
     }
+    if (serverAiEnabled) {
+      return { active: true, mode: 'shared', badge: '✨ Gemini AI', statusText: '✨ 공용 Gemini AI 활성 (키 불필요)' };
+    }
+    return { active: false, mode: 'local', badge: '로컬 비서', statusText: '미연동 (로컬 규칙 모드)' };
+  }
+
+  async function probeServerStatus() {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      const resp = await fetch(SERVER_ENDPOINT, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        serverAiEnabled = Boolean(data && data.enabled);
+      } else {
+        serverAiEnabled = false;
+      }
+    } catch (e) {
+      serverAiEnabled = false;
+    }
+    serverChecked = true;
+    return serverAiEnabled;
+  }
+
+  async function callViaServer(prompt, { expectJson = false, temperature = 0.7 } = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 16000);
+    try {
+      const resp = await fetch(SERVER_ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, expectJson, temperature }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        throw new Error(data.message || data.error || `SERVER_HTTP_${resp.status}`);
+      }
+      if (!data.text) throw new Error('EMPTY_SERVER_RESPONSE');
+      serverAiEnabled = true;
+      return { text: data.text, model: data.model || 'gemini', via: 'server' };
+    } catch (err) {
+      clearTimeout(timer);
+      if (err.name === 'AbortError') throw new Error('TIMEOUT');
+      throw err;
+    }
+  }
+
+  async function callDirectGemini(prompt, { expectJson = false, temperature = 0.7 } = {}) {
+    const apiKey = getApiKey();
+    if (!apiKey) throw new Error('NO_API_KEY');
 
     const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
     let lastError = null;
@@ -114,20 +177,41 @@
         const data = await resp.json();
         const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
         if (!text) throw new Error('EMPTY_RESPONSE');
-        return { text, model };
+        return { text, model, via: 'personal' };
       } catch (err) {
         clearTimeout(timeoutId);
         lastError = err;
-        if (err.name === 'AbortError') {
-          throw new Error('TIMEOUT');
-        }
+        if (err.name === 'AbortError') throw new Error('TIMEOUT');
       }
     }
     throw lastError || new Error('GEMINI_FAILED');
   }
 
+  async function callGemini(prompt, opts = {}) {
+    const secCheck = checkSecurity(prompt);
+    if (!secCheck.safe) {
+      throw new Error('SECURITY_BLOCK:' + secCheck.matches.join(', '));
+    }
+
+    if (hasPersonalKey()) {
+      return await callDirectGemini(prompt, opts);
+    }
+
+    if (!serverChecked) {
+      await probeServerStatus();
+    }
+    if (serverAiEnabled) {
+      return await callViaServer(prompt, opts);
+    }
+
+    throw new Error('NO_AI_BACKEND');
+  }
+
   async function testConnection() {
     const prompt = '사용자의 자기계발 비서 연결 테스트입니다. 별빛처럼 짧고 담백한 한국어 응원 한 문장(25자 이내)으로 답해주세요.';
+    if (!hasPersonalKey()) {
+      await probeServerStatus();
+    }
     return await callGemini(prompt, { expectJson: false, temperature: 0.6 });
   }
 
@@ -138,67 +222,164 @@
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
+  function normalizeTitleKey(title) {
+    return String(title || '').replace(/\s+/g, '').toLowerCase();
+  }
+
+  // 테마별 중복 없는 후보 활동 풀 생성 (다중 도서·학습·마일스톤 모두 활용)
+  function buildThemeCandidatePools(state, condition) {
+    const activeBooks = (state.reading.books || []).filter(b => !b.completed);
+    const activeLearns = (state.learning.items || []).filter(i => i.current < i.total);
+    const pendingMilestones = [];
+    for (const g of (state.discharge.goals || [])) {
+      for (const m of (g.milestones || [])) {
+        if (!m.done && m.text) {
+          pendingMilestones.push(`[${g.title}] ${m.text}`);
+        }
+      }
+    }
+
+    // Fitness pool
+    const fitnessPool = condition === 'low'
+      ? [
+          '가벼운 전신 스트레칭 & 폼롤러 회복',
+          '저강도 코어 보강 & 호흡 정리',
+          '가벼운 산책 & 하체 피로 풀기'
+        ]
+      : (state.fitness.mode === 'big3'
+          ? [
+              '웨이트 트레이닝 (3대 종목 메인 세션)',
+              '보조 근력 운동 & 코어 안정화',
+              '유산소 컨디셔닝 & 마무리 스트레칭'
+            ]
+          : [
+              '체력검정 대비 팔굽혀펴기·윗몸 세트',
+              '3km 뜀걸음 페이스 러닝',
+              '코어 보강 & 하체 스트레칭'
+            ]);
+
+    // Reading pool
+    const readingPool = [];
+    for (const b of activeBooks) {
+      readingPool.push(`『${b.title}』 집중 독서`);
+    }
+    readingPool.push('인상 깊은 문장 발췌 & 한 줄 서평 작성');
+    readingPool.push('인문·교양 자유 독서 및 사색');
+
+    // Learning pool
+    const learningPool = [];
+    for (const it of activeLearns) {
+      const nextVal = Math.min(it.total, Number(it.current || 0) + 1);
+      learningPool.push(`${it.title} (${nextVal}${it.unit} 목표)`);
+    }
+    learningPool.push('핵심 개념 복습 & 오답 노트 정리');
+    learningPool.push('기출·연습문제 풀이 및 약점 점검');
+
+    // Finance pool
+    const financePool = [
+      '월 저축 현황 점검 & 지출 정리',
+      '경제 뉴스 1편 스크랩 & 핵심 요약',
+      '금융·투자 기초 개념 노트 정리'
+    ];
+
+    // Discharge pool
+    const dischargePool = [...pendingMilestones];
+    dischargePool.push('전역 후 로드맵 점검 & 세부 계획 보완');
+    dischargePool.push('개인 포트폴리오·이력서 자료 정리');
+
+    return {
+      fitness: fitnessPool,
+      reading: readingPool,
+      learning: learningPool,
+      finance: financePool,
+      discharge: dischargePool
+    };
+  }
+
+  function reassignTimeLabels(blocks, startH, breakMin) {
+    let offset = 0;
+    return blocks.map((b) => {
+      const timeLabel = `${formatTimeAdd(startH, 0, offset)}~${formatTimeAdd(startH, 0, offset + b.minutes)}`;
+      offset += b.minutes + breakMin;
+      return Object.assign({}, b, { timeLabel });
+    });
+  }
+
+  // 규칙 기반 스마트 루틴 (절대 같은 내용 중복 생성 안 함)
   function buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend }) {
     const totalMins = Math.max(30, Math.round(hours * 60));
-    const themes = activeThemes.length > 0 ? activeThemes : ['fitness', 'reading'];
+    const themes = activeThemes.length > 0 ? Array.from(new Set(activeThemes)) : ['fitness', 'reading'];
     const startH = isWeekend ? 13 : 18;
     const maxBlock = condition === 'high' ? 60 : condition === 'mid' ? 45 : 30;
     const breakMin = condition === 'low' ? 15 : 10;
 
-    const currentBook = (state.reading.books || []).find(b => !b.completed) || (state.reading.books || [])[0];
-    const currentLearn = (state.learning.items || []).find(i => i.current < i.total) || (state.learning.items || [])[0];
-    const firstGoal = (state.discharge.goals || []).find(g => (g.milestones || []).some(m => !m.done)) || (state.discharge.goals || [])[0];
-    const nextMilestone = firstGoal ? (firstGoal.milestones || []).find(m => !m.done) : null;
+    const pools = buildThemeCandidatePools(state, condition);
+    const poolIdx = { fitness: 0, reading: 0, learning: 0, finance: 0, discharge: 0 };
+    const usedKeys = new Set();
 
-    const templateMap = {
-      fitness: condition === 'low'
-        ? '가벼운 스트레칭 & 코어 20분'
-        : (state.fitness.mode === 'big3' ? '웨이트 트레이닝 (3대 종목 집중)' : '체력검정 대비 팔굽·윗몸·러닝'),
-      reading: currentBook
-        ? `『${currentBook.title}』 집중 독서`
-        : '인문·교양 독서 및 한 줄 서평',
-      learning: currentLearn
-        ? `${currentLearn.title} (${Math.min(currentLearn.total, currentLearn.current + 1)}${currentLearn.unit} 목표)`
-        : '핵심 강의·교재 진도 학습',
-      finance: '월 저축 점검 & 경제 뉴스 1편 스크랩',
-      discharge: nextMilestone
-        ? `[${firstGoal.title}] ${nextMilestone.text}`
-        : '전역 준비 마일스톤 점검 및 정리'
-    };
+    function pickNextUniqueTitle(themeKey) {
+      const list = pools[themeKey] || [];
+      while (poolIdx[themeKey] < list.length) {
+        const candidate = list[poolIdx[themeKey]++];
+        const key = normalizeTitleKey(candidate);
+        if (key && !usedKeys.has(key)) {
+          usedKeys.add(key);
+          return candidate;
+        }
+      }
+      return null;
+    }
 
     const blocks = [];
     let remaining = totalMins;
-    let offset = 0;
     let idx = 0;
+    let guard = 0;
 
-    while (remaining >= 20 && blocks.length < 5) {
+    while (remaining >= 20 && blocks.length < 5 && guard < 20) {
+      guard++;
       const themeKey = themes[idx % themes.length];
+      idx++;
+      const title = pickNextUniqueTitle(themeKey);
+      if (!title) {
+        // 이 테마의 고유 후보를 모두 사용했으면 다음 테마로 넘어가거나 중단
+        if (guard >= themes.length * 4) break;
+        continue;
+      }
       const alloc = Math.min(maxBlock, remaining >= maxBlock + 20 ? maxBlock : remaining);
-      const timeLabel = `${formatTimeAdd(startH, 0, offset)}~${formatTimeAdd(startH, 0, offset + alloc)}`;
       blocks.push({
-        id: 'tb_' + Date.now() + '_' + idx,
+        id: 'tb_' + Date.now() + '_' + blocks.length,
         theme: themeKey,
-        title: templateMap[themeKey] || '개인정비 집중 루틴',
+        title,
         minutes: alloc,
-        timeLabel,
+        timeLabel: '',
         done: false
       });
-      offset += alloc + breakMin;
       remaining -= alloc;
-      idx++;
       if (idx >= themes.length && remaining < 30) break;
     }
 
+    // 만약 고유 후보가 소진되어 남은 시간이 크다면 기존 블록들에 균등 분배 (중복 생성 방지)
+    if (remaining >= 15 && blocks.length > 0) {
+      const extraEach = Math.floor(remaining / blocks.length);
+      if (extraEach >= 5) {
+        blocks.forEach((b) => { b.minutes = Math.min(120, b.minutes + extraEach); });
+      }
+    }
+
+    const timedBlocks = reassignTimeLabels(blocks, startH, breakMin);
     const condLabel = condition === 'high' ? '컨디션 최상! 밀도 높게' : condition === 'mid' ? '안정적인 페이스로' : '피로 회복을 우선하며 가볍게';
     return {
       source: 'rule',
       coachNote: `${condLabel} ${hours}시간 개인정비 타임블록을 배분했습니다.`,
-      blocks
+      blocks: timedBlocks
     };
   }
 
   async function generateSmartRoutine({ hours, condition, activeThemes, state, isWeekend, recentReflections }) {
     const fallback = () => buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend });
+    if (!hasPersonalKey() && !serverChecked) {
+      await probeServerStatus();
+    }
     if (!hasApiKey()) return fallback();
 
     const safeBook = (state.reading.books || []).find(b => !b.completed);
@@ -219,9 +400,10 @@
       discharge: '전역준비'
     };
 
-    const selectedKeys = activeThemes.length > 0 ? activeThemes : ['fitness', 'reading'];
+    const selectedKeys = activeThemes.length > 0 ? Array.from(new Set(activeThemes)) : ['fitness', 'reading'];
     const startH = isWeekend ? 13 : 18;
     const totalMins = Math.round(hours * 60);
+    const breakMin = condition === 'low' ? 15 : 10;
 
     const prompt = `당신은 '밀리-로그' 개인 자기계발 시간관리 비서입니다.
 사용자의 오늘 가용 자유시간과 컨디션, 진행 중인 목표, 최근 한 줄 회고를 바탕으로 가장 실행하기 좋은 개인정비 타임블록을 JSON으로 제안하세요.
@@ -246,7 +428,9 @@
     }
   ]
 }
-규칙: blocks는 2~4개, minutes 총합은 ${totalMins}분 이하로 맞추세요.`;
+규칙:
+1. blocks는 2~4개, minutes 총합은 ${totalMins}분 이하로 맞추세요.
+2. 모든 block의 title은 반드시 서로 다른 활동이어야 합니다. 동일하거나 중복된 내용을 두 번 이상 넣지 마세요.`;
 
     try {
       const res = await callGemini(prompt, { expectJson: true, temperature: 0.65 });
@@ -256,31 +440,40 @@
         return fallback();
       }
 
-      let offset = 0;
-      const breakMin = condition === 'low' ? 15 : 10;
       const validThemes = new Set(['fitness', 'reading', 'learning', 'finance', 'discharge']);
+      const seenKeys = new Set();
+      const deduped = [];
 
-      const blocks = parsed.blocks.slice(0, 5).map((b, i) => {
+      for (let i = 0; i < parsed.blocks.length && deduped.length < 5; i++) {
+        const b = parsed.blocks[i];
         const mins = Math.max(15, Math.min(120, parseInt(b.minutes, 10) || 30));
         const theme = validThemes.has(b.theme) ? b.theme : selectedKeys[i % selectedKeys.length];
-        const title = sanitizeText(String(b.title || '개인정비 루틴')) || '개인정비 집중 루틴';
-        const timeLabel = `${formatTimeAdd(startH, 0, offset)}~${formatTimeAdd(startH, 0, offset + mins)}`;
-        offset += mins + breakMin;
-        return {
-          id: 'tb_ai_' + Date.now() + '_' + i,
+        const title = sanitizeText(String(b.title || '')).trim();
+        if (!title) continue;
+        const normKey = normalizeTitleKey(title);
+        if (seenKeys.has(normKey)) {
+          // 중복 항목이 감지되면 새 블록으로 추가하지 않고 기존 블록 시간을 자연스럽게 합산하지 않거나 무시
+          continue;
+        }
+        seenKeys.add(normKey);
+        deduped.push({
+          id: 'tb_ai_' + Date.now() + '_' + deduped.length,
           theme,
           title,
           minutes: mins,
-          timeLabel,
+          timeLabel: '',
           done: false
-        };
-      });
+        });
+      }
+
+      if (deduped.length === 0) return fallback();
 
       return {
         source: 'gemini',
+        via: res.via,
         model: res.model,
         coachNote: sanitizeText(parsed.coachNote) || 'Gemini AI가 오늘 컨디션에 맞춰 루틴을 설계했습니다.',
-        blocks
+        blocks: reassignTimeLabels(deduped, startH, breakMin)
       };
     } catch (err) {
       const fb = fallback();
@@ -314,6 +507,9 @@
 
   async function generateWeeklyReport({ stats, themeProgress, recentReflections }) {
     const fallback = () => buildRuleWeeklyReport({ stats, themeProgress });
+    if (!hasPersonalKey() && !serverChecked) {
+      await probeServerStatus();
+    }
     if (!hasApiKey()) return fallback();
 
     const cleanReflections = (recentReflections || [])
@@ -338,6 +534,7 @@
       const res = await callGemini(prompt, { expectJson: false, temperature: 0.72 });
       return {
         source: 'gemini',
+        via: res.via,
         model: res.model,
         text: res.text.trim()
       };
@@ -355,6 +552,10 @@
     getApiKey,
     setApiKey,
     hasApiKey,
+    hasPersonalKey,
+    isServerAvailable,
+    getModeInfo,
+    probeServerStatus,
     testConnection,
     generateSmartRoutine,
     generateWeeklyReport

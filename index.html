@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="밀리-로그" />
-  <title>밀리-로그 (Milli-Log) v2.0</title>
+  <title>밀리-로그 (Milli-Log) v2.1</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
   <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png" />
@@ -63,13 +63,8 @@
       opacity: 1;
       transition: opacity 0.45s ease;
     }
-    #intro-overlay.hidden {
-      display: none;
-    }
-    #intro-overlay.fade-out {
-      opacity: 0;
-      pointer-events: none;
-    }
+    #intro-overlay.hidden { display: none; }
+    #intro-overlay.fade-out { opacity: 0; pointer-events: none; }
     #intro-canvas {
       position: absolute;
       inset: 0;
@@ -336,7 +331,6 @@
       color: var(--text-sub);
     }
 
-    /* Direct-editable numeric badge (ALL numbers across app) */
     .num-editable {
       display: inline-flex;
       align-items: baseline;
@@ -393,16 +387,8 @@
       border-color: rgba(244, 63, 94, 0.35);
       color: #fda4af;
     }
-    .btn-sm {
-      padding: 5px 9px;
-      font-size: 12px;
-      border-radius: 8px;
-    }
-    .btn-xs {
-      padding: 3px 7px;
-      font-size: 11px;
-      border-radius: 7px;
-    }
+    .btn-sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
+    .btn-xs { padding: 3px 7px; font-size: 11px; border-radius: 7px; }
     .btn-full { width: 100%; }
 
     .input, .select, .textarea {
@@ -419,14 +405,24 @@
     .input:focus, .select:focus, .textarea:focus {
       border-color: rgba(96, 165, 250, 0.65);
     }
+    .input-compact-month {
+      background: rgba(7, 13, 28, 0.85);
+      border: 1px dashed rgba(246, 224, 141, 0.38);
+      border-radius: 8px;
+      padding: 3px 7px;
+      color: var(--gold);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      outline: none;
+      color-scheme: dark;
+    }
     .input-with-unit {
       position: relative;
       display: flex;
       align-items: center;
     }
-    .input-with-unit .input {
-      padding-right: 32px;
-    }
+    .input-with-unit .input { padding-right: 32px; }
     .input-unit-suffix {
       position: absolute;
       right: 11px;
@@ -436,11 +432,7 @@
       pointer-events: none;
     }
 
-    .pill-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
     .pill {
       padding: 6px 11px;
       border-radius: 999px;
@@ -516,18 +508,23 @@
       color: var(--text-sub);
     }
     .check-circle {
-      width: 22px;
-      height: 22px;
+      width: 24px;
+      height: 24px;
+      padding: 0;
       border-radius: 50%;
-      border: 2px solid rgba(148, 163, 184, 0.45);
+      border: 2px solid rgba(148, 163, 184, 0.5);
+      background: transparent;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
       cursor: pointer;
-      font-size: 12px;
+      font-size: 13px;
+      font-weight: 700;
       color: #040814;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
+    .check-circle:active { transform: scale(0.9); }
     .check-circle.checked {
       background: var(--gold);
       border-color: var(--gold);
@@ -543,7 +540,7 @@
     }
     .block-title { font-size: 13px; font-weight: 600; word-break: break-word; }
 
-    /* ================= FITNESS GRAPH & CONTROLS ================= */
+    /* ================= FITNESS & FINANCE SCROLLABLE GRAPHS ================= */
     .stat-row {
       display: flex;
       align-items: center;
@@ -555,11 +552,7 @@
       margin-bottom: 7px;
       gap: 8px;
     }
-    .stepper {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
+    .stepper { display: inline-flex; align-items: center; gap: 6px; }
     .step-btn {
       width: 28px;
       height: 28px;
@@ -590,7 +583,7 @@
       background: rgba(6, 12, 26, 0.85);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 8px 4px 4px;
+      padding: 8px 6px 6px;
       cursor: grab;
       user-select: none;
     }
@@ -599,6 +592,31 @@
     .graph-scroll-wrap::-webkit-scrollbar-thumb {
       background: rgba(148, 163, 184, 0.35);
       border-radius: 999px;
+    }
+    .finance-bar-strip {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      height: 102px;
+      padding: 8px 4px 2px;
+      min-width: 100%;
+      width: max-content;
+    }
+    .finance-bar-col {
+      flex: 0 0 54px;
+      width: 54px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+    }
+    .finance-bar-pillar {
+      width: 32px;
+      border-radius: 6px 6px 2px 2px;
+      background: linear-gradient(180deg, #34d399, #059669);
+      transition: height 0.25s ease;
     }
 
     /* ================= BOOK & LEARNING & FINANCE CARDS ================= */
@@ -619,47 +637,54 @@
     }
     .star-bar .star-dim { color: rgba(148, 163, 184, 0.3); }
 
-    /* ================= DISCHARGE MILESTONES (REORDERABLE) ================= */
+    /* ================= DISCHARGE MILESTONES (LONG-PRESS DRAG & AUTO-SCROLL) ================= */
     .milestone-row {
       display: flex;
       align-items: center;
-      gap: 7px;
-      padding: 8px 9px;
+      gap: 9px;
+      padding: 9px 10px;
       border-radius: 10px;
       background: rgba(6, 12, 26, 0.78);
       border: 1px solid var(--border);
       margin-bottom: 6px;
-      transition: transform 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
     }
     .milestone-row.dragging {
-      opacity: 0.75;
+      transform: scale(1.025);
       border-color: var(--gold);
-      background: rgba(246, 224, 141, 0.1);
+      background: rgba(246, 224, 141, 0.16);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(246, 224, 141, 0.4);
+      position: relative;
+      z-index: 20;
     }
     .drag-handle {
       color: var(--text-muted);
-      font-size: 15px;
-      padding: 2px 4px;
+      font-size: 16px;
+      padding: 2px 3px;
       cursor: grab;
       touch-action: none;
-      user-select: none;
+      flex-shrink: 0;
     }
     .milestone-text {
       flex: 1;
       font-size: 13px;
       min-width: 0;
       word-break: break-word;
+      cursor: pointer;
     }
     .milestone-text.done {
       text-decoration: line-through;
       color: var(--text-muted);
     }
 
-    /* ================= CALENDAR ================= */
+    /* ================= CALENDAR (WITH MULTI-DAY SCHEDULE SPANS) ================= */
     .cal-grid {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
-      gap: 5px;
+      gap: 4px;
       text-align: center;
     }
     .cal-dow {
@@ -679,18 +704,36 @@
       font-size: 12px;
       cursor: pointer;
       position: relative;
+      overflow: hidden;
+      padding-bottom: 4px;
     }
     .cal-cell.empty { background: transparent; cursor: default; }
     .cal-cell.today { border-color: rgba(96, 165, 250, 0.65); }
     .cal-cell.selected { border-color: var(--gold); background: rgba(246, 224, 141, 0.14); }
     .cal-star-dot {
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
       margin-top: 2px;
       background: var(--gold);
-      box-shadow: 0 0 8px var(--gold);
+      box-shadow: 0 0 7px var(--gold);
     }
+    .cal-sched-bar {
+      position: absolute;
+      bottom: 3px;
+      left: 3px;
+      right: 3px;
+      height: 4px;
+      border-radius: 999px;
+      background: #38bdf8;
+    }
+    .cal-sched-bar.span-start { right: 0; border-radius: 999px 0 0 999px; }
+    .cal-sched-bar.span-mid   { left: 0; right: 0; border-radius: 0; }
+    .cal-sched-bar.span-end   { left: 0; border-radius: 0 999px 999px 0; }
+    .cal-sched-bar.type-휴가  { background: #34d399; }
+    .cal-sched-bar.type-시험  { background: #fbbf24; }
+    .cal-sched-bar.type-외출  { background: #60a5fa; }
+    .cal-sched-bar.type-개인  { background: #c084fc; }
 
     /* ================= DRAG-TRIGGERED FLOATING BOTTOM NAV ================= */
     #nav-peek-handle {
@@ -797,11 +840,7 @@
       margin-bottom: 5px;
       font-weight: 600;
     }
-    .modal-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 14px;
-    }
+    .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
 
     #toast {
       position: fixed;
@@ -823,12 +862,8 @@
       text-align: center;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     }
-    #toast.show {
-      opacity: 1;
-      transform: translate(-50%, 0);
-    }
+    #toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-    /* Switch toggle */
     .switch {
       position: relative;
       display: inline-block;
@@ -889,7 +924,7 @@
       <div class="brand-title">
         <span class="brand-dot"></span>
         <span>MILLI-LOG</span>
-        <span class="text-xs" style="font-weight:500;">v2.0</span>
+        <span class="text-xs" style="font-weight:500;">v2.1</span>
       </div>
       <div class="header-actions">
         <button id="ai-mode-badge" class="ai-badge" onclick="ML.switchTab('settings')">로컬 비서</button>
@@ -1001,15 +1036,22 @@
           <button class="btn btn-xs" onclick="ML.moveCalMonth(1)">▶</button>
         </div>
         <div id="cal-grid" class="cal-grid"></div>
+        <div class="row-gap mt-8" style="justify-content:flex-end; font-size:10px; color:var(--text-muted);">
+          <span>● 별빛 기록</span>
+          <span style="color:#34d399;">▬ 휴가</span>
+          <span style="color:#fbbf24;">▬ 시험</span>
+          <span style="color:#60a5fa;">▬ 외출</span>
+          <span style="color:#c084fc;">▬ 개인</span>
+        </div>
       </div>
 
       <div id="cal-day-detail" class="card"></div>
 
-      <!-- Personal D-Day Schedules -->
+      <!-- Personal D-Day Schedules (Single & Multi-Day) -->
       <div class="card">
         <div class="card-head">
           <h2 class="card-title">📌 개인 일정 D-Day</h2>
-          <span class="text-xs">휴가 · 외출 · 시험일</span>
+          <span class="text-xs">하루 · 연일(기간) 등록</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 112px; gap:6px; margin-bottom:6px;">
           <input id="sched-title" class="input" placeholder="예: 정기휴가, 토익 시험" />
@@ -1020,10 +1062,17 @@
             <option value="개인">⭐ 개인</option>
           </select>
         </div>
-        <div style="display:grid; grid-template-columns:1fr auto; gap:6px; margin-bottom:10px;">
-          <input id="sched-date" type="date" class="input" />
-          <button class="btn btn-gold" onclick="ML.addSchedule()">추가</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
+          <div>
+            <label class="text-xs" style="display:block; margin-bottom:3px;">시작일 (필수)</label>
+            <input id="sched-date" type="date" class="input" onchange="ML.onSchedStartChange(this.value)" />
+          </div>
+          <div>
+            <label class="text-xs" style="display:block; margin-bottom:3px;">종료일 (연일 시 선택)</label>
+            <input id="sched-end-date" type="date" class="input" />
+          </div>
         </div>
+        <button class="btn btn-gold btn-full" style="margin-bottom:10px;" onclick="ML.addSchedule()">+ 개인 일정 추가</button>
         <div id="sched-list"></div>
       </div>
 
@@ -1044,7 +1093,7 @@
       <!-- Service Dates & Sky Preview -->
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">🌅 복무 기간 & 하늘 설정</h2>
+          <h2 class="card-title">🌅 복무 기간 &amp; 하늘 설정</h2>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
           <div>
@@ -1109,10 +1158,10 @@
           <span id="set-ai-status" class="text-xs">미연동 (로컬 모드)</span>
         </div>
         <p class="text-xs" style="margin:0 0 10px; line-height:1.55;">
-          Google AI Studio에서 발급한 무료 개인 API 키를 입력하면 실제 Gemini AI가 한 줄 회고와 컨디션을 분석해 맞춤 루틴·주간 리포트를 작성합니다. 키는 <strong>내 기기 브라우저(localStorage)</strong>에만 저장되며, 전송 직전 군사 보안 키워드 이중 필터를 거칩니다.
+          공용 서버 AI가 활성화된 경우 키를 입력하지 않아도 바로 작동합니다. 개인 무료 Gemini API 키를 등록하면 본인 전용 한도로 사용되며, 키는 <strong>내 기기 브라우저(localStorage)</strong>에만 저장됩니다.
         </p>
         <div class="row-gap" style="margin-bottom:8px;">
-          <input id="set-api-key" type="password" class="input" placeholder="AIza... 형식의 개인 Gemini API 키" />
+          <input id="set-api-key" type="password" class="input" placeholder="AIza... 형식의 개인 Gemini API 키 (선택)" />
           <button class="btn btn-sm" onclick="ML.toggleApiKeyVis()">👁️</button>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
@@ -1121,24 +1170,22 @@
         </div>
         <div id="api-test-result" class="text-xs mt-8" style="display:none;"></div>
       </div>
-<!-- App Install & Share QR -->
+
+      <!-- App Install & Share QR (preserved from v2.0.2) -->
       <div class="card" id="card-install-share">
         <div class="card-head">
           <h2 class="card-title">📲 앱 설치 &amp; 친구 공유</h2>
           <span id="pwa-install-badge" class="text-xs">웹 브라우저</span>
         </div>
 
-        <!-- 안드로이드 원클릭 설치 버튼 (지원 시 자동 노출) -->
         <button id="btn-pwa-install" class="btn btn-primary btn-full" style="display:none; margin-bottom:10px;">
           ⬇️ 밀리-로그 앱 바로 설치하기
         </button>
 
-        <!-- 이미 설치됨 / 아이폰 / 카톡 인앱 브라우저 안내 -->
         <div id="pwa-install-guide" class="text-xs" style="background:rgba(7,13,28,0.75); border:1px solid var(--border); border-radius:10px; padding:10px; line-height:1.6; margin-bottom:12px;">
           브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 눌러 앱처럼 설치할 수 있습니다.
         </div>
 
-        <!-- 친구 공유용 QR 코드 & 링크 복사 -->
         <div style="text-align:center; padding:12px; border-radius:12px; background:rgba(7,13,28,0.75); border:1px solid var(--border);">
           <div style="display:inline-block; padding:10px; background:#ffffff; border-radius:12px; margin-bottom:8px;">
             <img id="share-qr-img" alt="밀리-로그 접속 QR 코드" width="148" height="148" style="display:block; border-radius:4px;" />
@@ -1152,10 +1199,11 @@
           </div>
         </div>
       </div>
+
       <!-- Backup & Restore -->
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">💾 데이터 백업 & 복원</h2>
+          <h2 class="card-title">💾 데이터 백업 &amp; 복원</h2>
           <span class="text-xs">Local-First JSON</span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
@@ -1237,12 +1285,10 @@
       const btnCopy = document.getElementById('btn-copy-url');
       const btnShare = document.getElementById('btn-native-share');
 
-      // 1. QR 코드 자동 생성
       if (qrImg) {
         qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(APP_URL);
       }
 
-      // 2. 기기·브라우저 환경 감지
       const ua = navigator.userAgent || '';
       const isIOS = /iPhone|iPad|iPod/i.test(ua);
       const isInApp = /KAKAOTALK|Instagram|NAVER|FBAN|FBAV|Line/i.test(ua);
@@ -1268,7 +1314,6 @@
         }
       }
 
-      // 3. 안드로이드·PC 원클릭 설치 이벤트
       let deferredPrompt = null;
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
@@ -1300,7 +1345,6 @@
         if (badgeEl) badgeEl.textContent = '✓ 앱 설치됨';
       });
 
-      // 4. 링크 복사 & 기본 공유하기
       if (btnCopy) {
         btnCopy.addEventListener('click', async () => {
           try {
