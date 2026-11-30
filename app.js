@@ -265,19 +265,22 @@
         ]
       },
       finance: {
-        currentAmount: 0, // processAutoSavings가 첫 납입월 기준으로 자동 정산
+        baseBalance: 0, // 월별 기록 외 기초 잔액
+        currentAmount: 0, // baseBalance + monthlyRecords 합계로 자동 동기화
         targetAmount: 1500,
         militarySaving: {
           enabled: true,
           monthlyAmount: 55,
           depositDay: 10,
-          startMonth: startMilYM
+          startMonth: startMilYM,
+          endMonth: ''
         },
         baseSaving: {
           enabled: false,
           monthlyAmount: 20,
           depositDay: 25,
-          startMonth: ym
+          startMonth: ym,
+          endMonth: ''
         },
         autoAppliedKeys: [],
         monthlyRecords: []
@@ -446,34 +449,44 @@
     }
     const learning = { items: learningItems };
 
-    // Finance migration
+    // Finance migration (baseBalance + startMonth/endMonth for both auto-savings)
     const rfin = raw.finance || {};
     const curYM = getCurrentYM();
+    const migratedRecords = Array.isArray(rfin.monthlyRecords)
+      ? rfin.monthlyRecords.map((m, i) => ({
+          id: String(m.id != null ? m.id : uid('mr' + i)),
+          month: m.month || curYM,
+          amount: Number(m.amount || 0),
+          memo: m.memo || '',
+          source: m.source || 'manual'
+        }))
+      : def.finance.monthlyRecords;
+    const migratedRecSum = migratedRecords.reduce((s, r) => s + Number(r.amount || 0), 0);
+    const rawCurrent = Math.max(0, Number(rfin.currentAmount ?? def.finance.currentAmount));
+    const migratedBaseBalance = rfin.baseBalance !== undefined
+      ? Math.max(0, Number(rfin.baseBalance) || 0)
+      : Math.max(0, Math.round((rawCurrent - migratedRecSum) * 10) / 10);
+
     const finance = {
-      currentAmount: Math.max(0, Number(rfin.currentAmount ?? def.finance.currentAmount)),
+      baseBalance: migratedBaseBalance,
+      currentAmount: Math.max(0, Math.round((migratedBaseBalance + migratedRecSum) * 10) / 10),
       targetAmount: Math.max(1, Number(rfin.targetAmount ?? def.finance.targetAmount)),
       militarySaving: {
         enabled: rfin.militarySaving?.enabled !== undefined ? Boolean(rfin.militarySaving.enabled) : true,
         monthlyAmount: Math.max(0, Number(rfin.militarySaving?.monthlyAmount ?? 55)),
         depositDay: Math.min(31, Math.max(1, Number(rfin.militarySaving?.depositDay ?? 10))),
-        startMonth: rfin.militarySaving?.startMonth || curYM
+        startMonth: rfin.militarySaving?.startMonth || curYM,
+        endMonth: rfin.militarySaving?.endMonth || ''
       },
       baseSaving: {
         enabled: Boolean(rfin.baseSaving?.enabled ?? false),
         monthlyAmount: Math.max(0, Number(rfin.baseSaving?.monthlyAmount ?? 20)),
         depositDay: Math.min(31, Math.max(1, Number(rfin.baseSaving?.depositDay ?? 25))),
-        startMonth: rfin.baseSaving?.startMonth || curYM
+        startMonth: rfin.baseSaving?.startMonth || curYM,
+        endMonth: rfin.baseSaving?.endMonth || ''
       },
       autoAppliedKeys: Array.isArray(rfin.autoAppliedKeys) ? rfin.autoAppliedKeys : [],
-      monthlyRecords: Array.isArray(rfin.monthlyRecords)
-        ? rfin.monthlyRecords.map((m, i) => ({
-            id: String(m.id != null ? m.id : uid('mr' + i)),
-            month: m.month || curYM,
-            amount: Number(m.amount || 0),
-            memo: m.memo || '',
-            source: m.source || 'manual'
-          }))
-        : def.finance.monthlyRecords
+      monthlyRecords: migratedRecords
     };
 
     // Discharge migration (normalize EVERY goal id & milestone id to String!)
@@ -570,7 +583,7 @@
   }
 
   // =========================================================================
-  // AUTO-SAVINGS ENGINE (군적금 첫 납입월 자동 계산 + 월 기본 자동저축)
+  // AUTO-SAVINGS ENGINE (군적금 & 월 기본 자동저축 시기 설정 + 누적액 자동 동기화)
   // =========================================================================
   function getMonthRange(startYM, endYM) {
     if (!startYM || !endYM || startYM > endYM) return [];
@@ -580,7 +593,7 @@
     const list = [];
     let y = sy, m = sm;
     let guard = 0;
-    while ((y < ey || (y === ey && m <= em)) && guard < 48) {
+    while ((y < ey || (y === ey && m <= em)) && guard < 60) {
       list.push(`${y}-${pad2(m)}`);
       m++;
       if (m > 12) { m = 1; y++; }
@@ -594,7 +607,10 @@
     const now = new Date();
     const curYM = getCurrentYM();
     const todayDate = now.getDate();
-    const months = getMonthRange(cfg.startMonth, curYM);
+    const effectiveEndYM = (cfg.endMonth && cfg.endMonth < curYM) ? cfg.endMonth : curYM;
+    if (cfg.startMonth > effectiveEndYM) return [];
+
+    const months = getMonthRange(cfg.startMonth, effectiveEndYM);
     const due = [];
 
     for (const ym of months) {
@@ -610,52 +626,83 @@
     return due;
   }
 
-  // 군적금 첫 납입월·납입액·납입일 변경 시 첫 납입월~현재까지 금액 자동 재계산
-  function recalculateMilitarySavings(showFeedback = true) {
-    const fin = state.finance;
-    const cfg = fin.militarySaving;
-    const oldRecords = (fin.monthlyRecords || []).filter(r => r.source === 'military');
-    const oldSum = oldRecords.reduce((s, r) => s + Number(r.amount || 0), 0);
+  // 현재 누적 저축 = 기초 잔액(baseBalance) + 월별 저축 기록 합계 (항상 자동 동기화)
+  function getFinanceRecordsSum() {
+    const recs = state.finance.monthlyRecords || [];
+    return Math.round(recs.reduce((s, r) => s + Number(r.amount || 0), 0) * 10) / 10;
+  }
 
-    // 기존 군적금 자동납입 내역 및 키 정리
-    fin.monthlyRecords = (fin.monthlyRecords || []).filter(r => r.source !== 'military');
-    fin.autoAppliedKeys = (fin.autoAppliedKeys || []).filter(k => !k.endsWith(':military'));
+  function syncFinanceTotal() {
+    const fin = state.finance;
+    const baseBal = Math.max(0, Number(fin.baseBalance) || 0);
+    const recSum = getFinanceRecordsSum();
+    fin.baseBalance = baseBal;
+    fin.currentAmount = Math.max(0, Math.round((baseBal + recSum) * 10) / 10);
+    return fin.currentAmount;
+  }
+
+  // 군적금 또는 월 기본 자동저축을 시기(시작월~종료월)·금액·납입일 기준으로 즉시 재계산
+  function recalculateAutoSaving(cfgKey, showFeedback = true) {
+    const fin = state.finance;
+    const isMil = cfgKey === 'militarySaving';
+    const sourceKey = isMil ? 'military' : 'base';
+    const label = isMil ? '군적금 자동납입' : '월 기본 자동저축';
+    const icon = isMil ? '🏦' : '💳';
+    const cfg = fin[cfgKey];
+
+    fin.monthlyRecords = (fin.monthlyRecords || []).filter(r => r.source !== sourceKey);
+    fin.autoAppliedKeys = (fin.autoAppliedKeys || []).filter(k => !k.endsWith(':' + sourceKey));
 
     let newSum = 0;
     let count = 0;
-    if (cfg.enabled && cfg.monthlyAmount > 0 && cfg.startMonth) {
+    if (cfg && cfg.enabled && Number(cfg.monthlyAmount) > 0 && cfg.startMonth) {
       const dueList = computeDueEntries(cfg);
       for (const item of dueList) {
-        fin.autoAppliedKeys.push(`${item.ym}:military`);
+        fin.autoAppliedKeys.push(`${item.ym}:${sourceKey}`);
         fin.monthlyRecords.push({
-          id: uid('mr_mil'),
+          id: uid(isMil ? 'mr_mil' : 'mr_base'),
           month: item.ym,
           amount: item.amount,
-          memo: `군적금 자동납입 (${item.dueDay}일)`,
-          source: 'military'
+          memo: `${label} (${item.dueDay}일)`,
+          source: sourceKey
         });
         newSum += item.amount;
         count++;
       }
     }
 
-    const delta = Math.round((newSum - oldSum) * 10) / 10;
-    fin.currentAmount = Math.max(0, Math.round((fin.currentAmount + delta) * 10) / 10);
+    syncFinanceTotal();
     saveState();
 
     if (showFeedback) {
-      showToast(
-        count > 0
-          ? `🏦 군적금 ${cfg.startMonth}부터 ${count}회 (총 ${newSum.toLocaleString()}만원) 자동 계산됨`
-          : '🏦 설정된 첫 납입월 기준 아직 납입일이 도래한 회차가 없습니다.'
-      );
+      if (!cfg.enabled) {
+        showToast(`${icon} ${label} 해제 — 누적 저축 ${fin.currentAmount.toLocaleString()}만원으로 갱신됨`);
+      } else if (count > 0) {
+        const rangeLabel = cfg.endMonth ? `${cfg.startMonth}~${cfg.endMonth}` : `${cfg.startMonth}~현재`;
+        showToast(`${icon} ${label} (${rangeLabel}) ${count}회 · ${newSum.toLocaleString()}만원 반영됨`);
+      } else {
+        showToast(`${icon} 설정된 시기(${cfg.startMonth}) 기준 도래한 납입 회차가 없습니다.`);
+      }
     }
     return { count, newSum };
   }
 
-  // 앱 실행 시 미반영된 자동 저축 회차만 누락 없이 적립
+  function recalculateMilitarySavings(showFeedback = true) {
+    const res = recalculateAutoSaving('militarySaving', showFeedback);
+    renderThemes();
+    return res;
+  }
+
+  function recalculateBaseSavings(showFeedback = true) {
+    const res = recalculateAutoSaving('baseSaving', showFeedback);
+    renderThemes();
+    return res;
+  }
+
+  // 앱 실행 시 미반영된 자동 저축 회차를 누락 없이 반영하고 누적 총액 동기화
   function processAutoSavings(silent = false) {
     const fin = state.finance;
+    const prevTotal = Number(fin.currentAmount || 0);
     let addedTotal = 0;
 
     const rules = [
@@ -667,9 +714,14 @@
       const dueList = computeDueEntries(r.cfg);
       for (const item of dueList) {
         const applyKey = `${item.ym}:${r.key}`;
-        if (fin.autoAppliedKeys.includes(applyKey)) continue;
+        const alreadyInRecords = (fin.monthlyRecords || []).some(
+          rec => rec.source === r.key && rec.month === item.ym
+        );
+        if (fin.autoAppliedKeys.includes(applyKey) || alreadyInRecords) {
+          if (!fin.autoAppliedKeys.includes(applyKey)) fin.autoAppliedKeys.push(applyKey);
+          continue;
+        }
         fin.autoAppliedKeys.push(applyKey);
-        fin.currentAmount = Math.round((fin.currentAmount + item.amount) * 10) / 10;
         fin.monthlyRecords.push({
           id: uid('mr_auto'),
           month: item.ym,
@@ -681,9 +733,10 @@
       }
     }
 
-    if (addedTotal > 0) {
+    syncFinanceTotal();
+    if (addedTotal > 0 || fin.currentAmount !== prevTotal) {
       saveState();
-      if (!silent) {
+      if (!silent && addedTotal > 0) {
         showToast(`💰 자동 저축 반영 완료 (+${addedTotal.toLocaleString()}만원)`);
       }
     }
@@ -1680,8 +1733,9 @@
 
   function renderFinanceCard(pct) {
     const fin = state.finance;
+    const recordsSum = getFinanceRecordsSum();
 
-    // ALL months aggregated chronologically (no 6-month truncation!)
+    // ALL months aggregated chronologically
     const byMonth = {};
     for (const r of (fin.monthlyRecords || [])) {
       byMonth[r.month] = Math.round(((byMonth[r.month] || 0) + Number(r.amount || 0)) * 10) / 10;
@@ -1691,6 +1745,8 @@
 
     const milDue = computeDueEntries(fin.militarySaving);
     const milTotal = milDue.reduce((s, d) => s + d.amount, 0);
+    const baseDue = computeDueEntries(fin.baseSaving);
+    const baseTotal = baseDue.reduce((s, d) => s + d.amount, 0);
 
     const chartHtml = monthKeys.length ? `
       <div id="finance-graph-scroller" class="graph-scroll-wrap" data-no-nav-drag="true" style="margin-bottom:4px;">
@@ -1713,6 +1769,56 @@
 
     const recSorted = [...(fin.monthlyRecords || [])].sort((a, b) => b.month.localeCompare(a.month));
 
+    const renderAutoRuleCard = (cfgKey, icon, title, subtitle, dueList, dueTotal, recalcFn) => {
+      const cfg = fin[cfgKey];
+      return `
+        <div class="sub-card">
+          <div class="row-between" style="margin-bottom:8px;">
+            <div>
+              <strong style="font-size:13px;">${icon} ${title}</strong>
+              <div class="text-xs">${subtitle}</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" ${cfg.enabled ? 'checked' : ''} onchange="ML.toggleAutoSaving('${cfgKey}', this.checked)" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="row-between" style="margin-bottom:6px;">
+            <span class="text-xs">시작월 (첫 납입월)</span>
+            <input type="month" class="input-compact-month" value="${escHtml(cfg.startMonth || getCurrentYM())}" onchange="ML.setAutoSavingMonth('${cfgKey}', 'startMonth', this.value)" />
+          </div>
+
+          <div class="row-between" style="margin-bottom:7px;">
+            <span class="text-xs">종료월 (선택 · 비우면 현재까지)</span>
+            <div class="row-gap">
+              <input type="month" class="input-compact-month" value="${escHtml(cfg.endMonth || '')}" min="${escHtml(cfg.startMonth || '')}" onchange="ML.setAutoSavingMonth('${cfgKey}', 'endMonth', this.value)" />
+              ${cfg.endMonth ? `<button type="button" class="btn btn-xs" style="padding:2px 6px;" title="종료월 비우기" onclick="ML.setAutoSavingMonth('${cfgKey}', 'endMonth', '')">✕</button>` : ''}
+            </div>
+          </div>
+
+          <div class="row-between" style="margin-bottom:7px;">
+            <span class="text-xs">월 저축액 <span class="num-editable" onclick="ML.editAutoSaving('${cfgKey}', 'monthlyAmount')">${cfg.monthlyAmount}만원</span></span>
+            <span class="text-xs">매월 <span class="num-editable subtle" onclick="ML.editAutoSaving('${cfgKey}', 'depositDay')">${cfg.depositDay}일</span></span>
+          </div>
+
+          <div class="row-between" style="padding-top:6px; border-top:1px solid var(--border);">
+            <span class="text-xs" style="color:${cfg.enabled ? 'var(--emerald)' : 'var(--text-muted)'}; font-weight:600;">
+              ${cfg.enabled ? `자동 계산: ${dueList.length}회 · 총 ${dueTotal.toLocaleString()}만원` : '자동 저축 꺼짐 (누적액 제외)'}
+            </span>
+            ${cfg.enabled ? `<button type="button" class="btn btn-xs" onclick="ML.${recalcFn}(true)">↻ 재계산</button>` : ''}
+          </div>
+        </div>
+      `;
+    };
+
+    const baseBalanceInfo = fin.baseBalance > 0 ? `
+      <div class="row-between" style="margin-bottom:8px; padding:5px 8px; border-radius:8px; background:rgba(6,12,26,0.6); border:1px solid var(--border);">
+        <span class="text-xs">기초 잔액 ${fin.baseBalance.toLocaleString()}만 + 기록 합계 ${recordsSum.toLocaleString()}만</span>
+        <button type="button" class="btn btn-xs" onclick="ML.resetBaseBalance()">기초잔액 0원</button>
+      </div>
+    ` : '';
+
     return `
       <div id="theme-card-finance" class="card">
         <div class="card-head">
@@ -1722,7 +1828,7 @@
 
         <div class="row-between" style="margin-bottom:8px;">
           <div>
-            <div class="text-xs">현재 누적 저축</div>
+            <div class="text-xs">현재 누적 저축 (자동 합산)</div>
             <span class="num-editable" style="font-size:16px;" onclick="ML.editFinanceMain('currentAmount')">${fin.currentAmount.toLocaleString()}만원</span>
           </div>
           <div style="text-align:right;">
@@ -1730,64 +1836,19 @@
             <span class="num-editable subtle" style="font-size:15px;" onclick="ML.editFinanceMain('targetAmount')">${fin.targetAmount.toLocaleString()}만원</span>
           </div>
         </div>
+        ${baseBalanceInfo}
         <div class="bar-track" style="margin-bottom:12px;">
           <div class="bar-fill" style="width:${pct}%; background:linear-gradient(90deg,#10b981,#f6e08d);"></div>
         </div>
 
-        <!-- 군적금 자동 납입 (첫 납입월 기준 자동 계산) -->
-        <div class="sub-card">
-          <div class="row-between" style="margin-bottom:8px;">
-            <div>
-              <strong style="font-size:13px;">🏦 군적금 자동 납입</strong>
-              <div class="text-xs">첫 납입월부터 현재까지 금액 자동 계산</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" ${fin.militarySaving.enabled ? 'checked' : ''} onchange="ML.toggleAutoSaving('militarySaving', this.checked)" />
-              <span class="switch-slider"></span>
-            </label>
-          </div>
-
-          <div class="row-between" style="margin-bottom:7px;">
-            <span class="text-xs">첫 납입월</span>
-            <input type="month" class="input-compact-month" value="${escHtml(fin.militarySaving.startMonth || getCurrentYM())}" max="${getCurrentYM()}" onchange="ML.setMilitaryStartMonth(this.value)" />
-          </div>
-
-          <div class="row-between" style="margin-bottom:7px;">
-            <span class="text-xs">월 납입액 <span class="num-editable" onclick="ML.editAutoSaving('militarySaving', 'monthlyAmount')">${fin.militarySaving.monthlyAmount}만원</span></span>
-            <span class="text-xs">매월 <span class="num-editable subtle" onclick="ML.editAutoSaving('militarySaving', 'depositDay')">${fin.militarySaving.depositDay}일</span></span>
-          </div>
-
-          <div class="row-between" style="padding-top:6px; border-top:1px solid var(--border);">
-            <span class="text-xs" style="color:var(--emerald); font-weight:600;">
-              ${fin.militarySaving.enabled ? `자동 계산: ${milDue.length}회 · 총 ${milTotal.toLocaleString()}만원` : '자동 납입 일시정지됨'}
-            </span>
-            ${fin.militarySaving.enabled ? `<button class="btn btn-xs" onclick="ML.recalculateMilitarySavings(true)">↻ 재계산</button>` : ''}
-          </div>
-        </div>
-
-        <!-- 월 기본 자동저축 -->
-        <div class="sub-card">
-          <div class="row-between" style="margin-bottom:7px;">
-            <div>
-              <strong style="font-size:13px;">💳 월 기본 자동저축</strong>
-              <div class="text-xs">군적금 외 고정 자동저축 등록</div>
-            </div>
-            <label class="switch">
-              <input type="checkbox" ${fin.baseSaving.enabled ? 'checked' : ''} onchange="ML.toggleAutoSaving('baseSaving', this.checked)" />
-              <span class="switch-slider"></span>
-            </label>
-          </div>
-          <div class="row-between">
-            <span class="text-xs">월 저축액 <span class="num-editable" onclick="ML.editAutoSaving('baseSaving', 'monthlyAmount')">${fin.baseSaving.monthlyAmount}만원</span></span>
-            <span class="text-xs">매월 <span class="num-editable subtle" onclick="ML.editAutoSaving('baseSaving', 'depositDay')">${fin.baseSaving.depositDay}일</span></span>
-          </div>
-        </div>
+        ${renderAutoRuleCard('militarySaving', '🏦', '군적금 자동 납입', '설정한 기간의 군적금 회차를 자동 합산', milDue, milTotal, 'recalculateMilitarySavings')}
+        ${renderAutoRuleCard('baseSaving', '💳', '월 기본 자동저축', '군적금 외 고정 저축도 기간 설정·자동 합산', baseDue, baseTotal, 'recalculateBaseSavings')}
 
         <!-- 월별 저축액 기록 -->
         <div class="mt-12">
           <div class="row-between" style="margin-bottom:6px;">
             <span style="font-weight:700; font-size:13px;">📊 월별 저축액 기록</span>
-            <span class="text-xs">총 ${recSorted.length}건</span>
+            <span class="text-xs">총 ${recSorted.length}건 · 합계 ${recordsSum.toLocaleString()}만원</span>
           </div>
           ${chartHtml}
           <div style="max-height:260px; overflow-y:auto; padding-right:2px;">
@@ -2549,40 +2610,73 @@
 
   // ---- Finance (재테크) Actions ----
   function editFinanceMain(field) {
+    const isCur = field === 'currentAmount';
     openNumModal({
-      title: field === 'currentAmount' ? '현재 누적 저축액' : '전역 목표 저축액',
+      title: isCur ? '현재 누적 저축액 직접 맞추기' : '전역 목표 저축액',
+      desc: isCur ? '입력한 금액에 맞춰 기초 잔액이 자동 보정됩니다' : '전역 전 목표 저축액을 입력하세요',
       value: state.finance[field],
       unit: '만원',
       min: field === 'targetAmount' ? 1 : 0,
       max: 100000,
-      onConfirm: (v) => { state.finance[field] = v; saveState(); renderThemes(); }
+      onConfirm: (v) => {
+        if (isCur) {
+          const recSum = getFinanceRecordsSum();
+          state.finance.baseBalance = Math.max(0, Math.round((v - recSum) * 10) / 10);
+          syncFinanceTotal();
+          if (v < recSum) {
+            showToast(`월별 기록 합계(${recSum.toLocaleString()}만원)가 더 커서 기초 잔액을 0원으로 맞췄습니다.`);
+          }
+        } else {
+          state.finance.targetAmount = v;
+        }
+        saveState();
+        renderThemes();
+      }
     });
   }
 
-  function setMilitaryStartMonth(ym) {
-    if (!ym) return;
-    state.finance.militarySaving.startMonth = ym;
-    if (state.finance.militarySaving.enabled) {
-      recalculateMilitarySavings(true);
+  function resetBaseBalance() {
+    state.finance.baseBalance = 0;
+    syncFinanceTotal();
+    saveState();
+    renderThemes();
+    showToast(`💰 기초 잔액을 0원으로 맞추고 누적 저축을 ${state.finance.currentAmount.toLocaleString()}만원으로 동기화했습니다.`);
+  }
+
+  function setAutoSavingMonth(cfgKey, field, ym) {
+    const cfg = state.finance[cfgKey];
+    if (!cfg) return;
+    if (field === 'startMonth' && !ym) return;
+    if (field === 'endMonth' && ym && cfg.startMonth && ym < cfg.startMonth) {
+      showToast('종료월이 시작월보다 빠를 수 없습니다.');
+      renderThemes();
+      return;
+    }
+    cfg[field] = ym || '';
+    if (field === 'startMonth' && cfg.endMonth && cfg.endMonth < cfg.startMonth) {
+      cfg.endMonth = '';
+    }
+    if (cfg.enabled) {
+      recalculateAutoSaving(cfgKey, true);
     } else {
       saveState();
-      showToast('첫 납입월이 저장되었습니다. 스위치를 켜면 자동 계산됩니다.');
+      showToast('시기가 저장되었습니다. 스위치를 켜면 누적 저축에 자동 합산됩니다.');
     }
     renderThemes();
   }
 
+  function setMilitaryStartMonth(ym) {
+    setAutoSavingMonth('militarySaving', 'startMonth', ym);
+  }
+
   function toggleAutoSaving(key, checked) {
-    state.finance[key].enabled = checked;
-    if (checked && !state.finance[key].startMonth) {
-      state.finance[key].startMonth = getCurrentYM();
+    const cfg = state.finance[key];
+    if (!cfg) return;
+    cfg.enabled = checked;
+    if (checked && !cfg.startMonth) {
+      cfg.startMonth = getCurrentYM();
     }
-    saveState();
-    if (key === 'militarySaving') {
-      if (checked) recalculateMilitarySavings(true);
-      else showToast('군적금 자동 납입을 일시정지했습니다.');
-    } else if (checked) {
-      processAutoSavings(false);
-    }
+    recalculateAutoSaving(key, true);
     renderThemes();
   }
 
@@ -2590,7 +2684,7 @@
     const isDay = field === 'depositDay';
     const label = key === 'militarySaving' ? '군적금' : '월 기본 자동저축';
     openNumModal({
-      title: `${label} ${isDay ? '매월 납입일' : '월 납입액'}`,
+      title: `${label} ${isDay ? '매월 납입일' : '월 저축액'}`,
       value: state.finance[key][field],
       unit: isDay ? '일' : '만원',
       min: isDay ? 1 : 0,
@@ -2598,11 +2692,10 @@
       integer: isDay,
       onConfirm: (v) => {
         state.finance[key][field] = v;
-        saveState();
-        if (key === 'militarySaving' && state.finance.militarySaving.enabled) {
-          recalculateMilitarySavings(true);
+        if (state.finance[key].enabled) {
+          recalculateAutoSaving(key, true);
         } else {
-          processAutoSavings(false);
+          saveState();
         }
         renderThemes();
       }
@@ -2643,30 +2736,28 @@
     if (editId) {
       const rec = state.finance.monthlyRecords.find(x => sameId(x.id, editId));
       if (rec) {
-        const diff = amount - Number(rec.amount || 0);
-        state.finance.currentAmount = Math.max(0, Math.round((state.finance.currentAmount + diff) * 10) / 10);
         rec.month = month;
         rec.amount = amount;
         rec.memo = memo;
       }
     } else {
       state.finance.monthlyRecords.push({ id: uid('mr'), month, amount, memo, source: 'manual' });
-      state.finance.currentAmount = Math.max(0, Math.round((state.finance.currentAmount + amount) * 10) / 10);
     }
+    syncFinanceTotal();
     saveState();
     closeEditModal();
     renderThemes();
-    showToast('💰 월별 저축 기록이 반영되었습니다.');
+    showToast(`💰 누적 저축 ${state.finance.currentAmount.toLocaleString()}만원으로 자동 반영되었습니다.`);
   }
 
   function deleteFinanceRecord(id) {
     const rec = state.finance.monthlyRecords.find(x => sameId(x.id, id));
     if (rec) {
-      state.finance.currentAmount = Math.max(0, Math.round((state.finance.currentAmount - Number(rec.amount || 0)) * 10) / 10);
       state.finance.monthlyRecords = state.finance.monthlyRecords.filter(x => !sameId(x.id, id));
+      syncFinanceTotal();
       saveState();
       renderThemes();
-      showToast('저축 기록을 삭제하고 총액에 반영했습니다.');
+      showToast(`저축 기록을 삭제했습니다. (현재 누적 ${state.finance.currentAmount.toLocaleString()}만원)`);
     }
   }
 
@@ -3215,8 +3306,11 @@
     editLearningNum,
     // Finance
     editFinanceMain,
+    resetBaseBalance,
+    setAutoSavingMonth,
     setMilitaryStartMonth,
     recalculateMilitarySavings,
+    recalculateBaseSavings,
     toggleAutoSaving,
     editAutoSaving,
     openFinanceRecordModal,
