@@ -1,7 +1,6 @@
 /* ============================================================================
- * Milli-Log v2.1 — api/ai.js (Auto Model Discovery + High-Demand Fallback)
- * Keeps GEMINI_API_KEY hidden in Vercel Environment Variables and falls back
- * automatically when a model is deprecated OR temporarily experiencing high demand.
+ * Milli-Log v2.1 — api/ai.js (Fast Auto-Discovery + 13.5s Budget Fallback)
+ * Prioritizes low-latency stable Flash-Lite/Flash models to prevent timeouts.
  * ============================================================================ */
 
 const SECURITY_KEYWORDS = [
@@ -17,6 +16,9 @@ const rateMap = new Map();
 const WINDOW_MS = 60 * 1000;
 const MAX_REQ_PER_MIN = 8;
 
+const MODELS_CACHE_TTL = 10 * 60 * 1000; // 10분 캐시
+let cachedModels = [];
+let cachedModelsAt = 0;
 let cachedWorkingModel = null;
 
 function checkRateLimit(ip) {
@@ -44,15 +46,19 @@ function parseVersionScore(name) {
   return parseInt(m[1], 10) * 100 + parseInt(m[2] || '0', 10);
 }
 
-async function discoverFlashModels(apiKey) {
+async function discoverFastModels(apiKey) {
+  if (cachedModels.length > 0 && Date.now() - cachedModelsAt < MODELS_CACHE_TTL) {
+    return cachedModels;
+  }
+
   const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
+  const timer = setTimeout(() => controller.abort(), 3500);
 
   try {
     const resp = await fetch(url, { method: 'GET', signal: controller.signal });
     clearTimeout(timer);
-    if (!resp.ok) return [];
+    if (!resp.ok) return cachedModels;
 
     const data = await resp.json();
     const list = Array.isArray(data?.models) ? data.models : [];
@@ -61,32 +67,37 @@ async function discoverFlashModels(apiKey) {
       .filter((m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
       .map((m) => String(m.name || '').replace(/^models\//, ''))
       .filter((name) => /^gemini-/i.test(name))
-      .filter((name) => !/embedding|imagen|veo|tts|audio|live|aqa|bison|gecko|learnlm|robotics|computer-use|image/i.test(name));
+      .filter((name) => !/embedding|imagen|veo|tts|audio|live|aqa|bison|gecko|learnlm|robotics|computer-use|image|thinking|deep-research/i.test(name));
 
+    // 빠르고 혼잡도가 낮은 안정판 Flash-Lite -> Flash 순으로 우선 정렬
     usable.sort((a, b) => {
       const aFlash = /flash/i.test(a) ? 1 : 0;
       const bFlash = /flash/i.test(b) ? 1 : 0;
       if (aFlash !== bFlash) return bFlash - aFlash;
 
-      const aVer = parseVersionScore(a);
-      const bVer = parseVersionScore(b);
-      if (aVer !== bVer) return bVer - aVer;
-
-      const aLite = /lite/i.test(a) ? 1 : 0;
-      const bLite = /lite/i.test(b) ? 1 : 0;
-      if (aLite !== bLite) return aLite - bLite;
-
       const aExp = /exp|preview/i.test(a) ? 1 : 0;
       const bExp = /exp|preview/i.test(b) ? 1 : 0;
       if (aExp !== bExp) return aExp - bExp;
 
+      const aLite = /lite/i.test(a) ? 1 : 0;
+      const bLite = /lite/i.test(b) ? 1 : 0;
+      if (aLite !== bLite) return bLite - aLite;
+
+      const aVer = parseVersionScore(a);
+      const bVer = parseVersionScore(b);
+      if (aVer !== bVer) return bVer - aVer;
+
       return a.length - b.length;
     });
 
+    if (usable.length > 0) {
+      cachedModels = usable;
+      cachedModelsAt = Date.now();
+    }
     return usable;
   } catch (e) {
     clearTimeout(timer);
-    return [];
+    return cachedModels;
   }
 }
 
@@ -95,10 +106,12 @@ module.exports = async function handler(req, res) {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
 
   if (req.method === 'GET') {
-    return res.status(200).json({
-      ok: true,
-      enabled: apiKey.length > 10
-    });
+    const enabled = apiKey.length > 10;
+    if (req.query?.models === '1' && enabled) {
+      const models = await discoverFastModels(apiKey);
+      return res.status(200).json({ ok: true, enabled, models: models.slice(0, 8) });
+    }
+    return res.status(200).json({ ok: true, enabled });
   }
 
   if (req.method !== 'POST') {
@@ -143,22 +156,29 @@ module.exports = async function handler(req, res) {
     });
   }
 
-  // 혼잡 시 다른 모델로 바로 우회할 수 있도록 항상 후보 목록 확보
-  const discovered = await discoverFlashModels(apiKey);
+  const reqStart = Date.now();
+  const TOTAL_BUDGET_MS = 13500;
+
+  const discovered = await discoverFastModels(apiKey);
   const candidates = Array.from(new Set([
     cachedWorkingModel,
     ...discovered,
-    'gemini-flash-latest',
-    'gemini-2.5-flash'
-  ].filter(Boolean))).slice(0, 5);
+    'gemini-flash-lite-latest',
+    'gemini-flash-latest'
+  ].filter(Boolean))).slice(0, 3);
 
   let lastStatus = 502;
   let lastMsg = 'GEMINI_FAILED';
+  const attempts = [];
 
   for (const model of candidates) {
+    const remaining = TOTAL_BUDGET_MS - (Date.now() - reqStart);
+    if (remaining < 1800) break;
+
+    const attemptTimeout = Math.min(5500, remaining);
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
+    const timer = setTimeout(() => controller.abort(), attemptTimeout);
 
     try {
       const payload = {
@@ -184,8 +204,8 @@ module.exports = async function handler(req, res) {
         const errJson = await upstream.json().catch(() => ({}));
         lastStatus = upstream.status;
         lastMsg = errJson?.error?.message || `HTTP ${upstream.status}`;
+        attempts.push(`${model}:${upstream.status}`);
 
-        // 모델 종료(404/410)뿐 아니라 일시 혼잡(503)·과부하(500)·모델별 한도(429)도 다음 모델로 자동 우회
         const isRetryable =
           upstream.status === 404 ||
           upstream.status === 410 ||
@@ -198,13 +218,14 @@ module.exports = async function handler(req, res) {
           if (cachedWorkingModel === model) cachedWorkingModel = null;
           continue;
         }
-        return res.status(upstream.status).json({ error: lastMsg });
+        return res.status(upstream.status).json({ error: `${lastMsg} (${model})` });
       }
 
       const data = await upstream.json();
       const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
       if (!text) {
         lastMsg = 'EMPTY_RESPONSE';
+        attempts.push(`${model}:empty`);
         continue;
       }
 
@@ -212,11 +233,14 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ text, model, via: 'server' });
     } catch (err) {
       clearTimeout(timer);
-      lastMsg = err.name === 'AbortError' ? 'TIMEOUT' : (err.message || 'FETCH_ERROR');
+      const isAbort = err.name === 'AbortError';
+      lastMsg = isAbort ? 'TIMEOUT' : (err.message || 'FETCH_ERROR');
+      attempts.push(`${model}:${isAbort ? 'timeout' : 'err'}`);
       if (cachedWorkingModel === model) cachedWorkingModel = null;
-      continue;
     }
   }
 
-  return res.status(lastStatus).json({ error: lastMsg });
+  return res.status(lastStatus).json({
+    error: attempts.length ? `${lastMsg} [${attempts.join(', ')}]` : lastMsg
+  });
 };
