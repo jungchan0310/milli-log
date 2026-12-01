@@ -1,5 +1,5 @@
-/* Milli-Log v2.1.1 Service Worker (Offline-Ready PWA, bypasses /api/) */
-const CACHE_NAME = 'milli-log-v2.1.1';
+/* Milli-Log v2.2.0 Service Worker (Offline-Ready PWA, bypasses /api/) */
+const CACHE_NAME = 'milli-log-v2.2.0';
 const CORE_ASSETS = [
   './',
   './index.html',

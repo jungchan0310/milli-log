@@ -3,533 +3,590 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#040814" />
+  <meta name="theme-color" content="#0B0D11" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="밀리-로그" />
-  <title>밀리-로그 (Milli-Log) v2.1</title>
+  <title>밀리-로그 (Milli-Log)</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png" />
-  <link rel="apple-touch-icon" sizes="512x512" href="./icon-512.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500;1,600&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="./icon-512.png" />
+  <link rel="apple-touch-icon" href="./icon-512.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
   <style>
     :root {
-      --bg-deep: #040814;
-      --bg-card: rgba(15, 25, 48, 0.78);
-      --bg-card-strong: rgba(18, 30, 58, 0.94);
-      --border: rgba(148, 163, 184, 0.16);
-      --border-gold: rgba(246, 224, 141, 0.36);
-      --text-main: #f1f5f9;
-      --text-sub: #94a3b8;
-      --text-muted: #64748b;
-      --gold: #f6e08d;
-      --amber: #fbbf24;
-      --blue: #60a5fa;
-      --purple: #c084fc;
-      --emerald: #34d399;
-      --rose: #fb7185;
-      --radius: 16px;
-      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --bg: #0B0D11;
+      --surface: #13161D;
+      --surface-2: #1A1E28;
+      --border: rgba(255, 255, 255, 0.07);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text-main: #F3F4F6;
+      --text-sub: #9CA3AF;
+      --text-muted: #6B7280;
+      --accent: #E5C170;
+      --accent-soft: rgba(229, 193, 112, 0.14);
+      --accent-border: rgba(229, 193, 112, 0.35);
+      --emerald: #34D399;
+      --danger: #F87171;
+      --radius: 14px;
     }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html, body {
       margin: 0;
       padding: 0;
-      background: #030611;
+      background: var(--bg);
       color: var(--text-main);
-      font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
       font-size: 14px;
-      line-height: 1.48;
-      min-height: 100vh;
-      overscroll-behavior-y: contain;
+      line-height: 1.5;
+      min-height: 100%;
+      overscroll-behavior-y: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
 
-    /* ================= NIGHT MARCH INTRO OVERLAY ================= */
-    #intro-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: #020612;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      overflow: hidden;
-      cursor: pointer;
-      opacity: 1;
-      transition: opacity 0.45s ease;
-    }
-    #intro-overlay.hidden { display: none; }
-    #intro-overlay.fade-out { opacity: 0; pointer-events: none; }
-    #intro-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-    .intro-text-wrap {
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      max-width: 440px;
-      padding: 13vh 26px 0;
-      text-align: center;
-      pointer-events: none;
-      animation: introFadeUp 1.15s ease forwards;
-    }
-    @keyframes introFadeUp {
-      from { opacity: 0; transform: translateY(12px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .intro-brand {
-      font-size: 11px;
-      letter-spacing: 0.34em;
-      color: rgba(246, 224, 141, 0.72);
-      margin-bottom: 18px;
-      font-weight: 500;
-    }
-    #intro-quote-en {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-style: italic;
-      font-weight: 500;
-      font-size: clamp(24px, 6.4vw, 33px);
-      line-height: 1.32;
-      color: #f8fafc;
-      text-shadow: 0 2px 22px rgba(147, 197, 253, 0.36);
-      margin: 0 0 12px;
-      letter-spacing: 0.015em;
-    }
-    #intro-quote-ko {
-      font-size: 13px;
-      color: rgba(226, 232, 240, 0.74);
-      font-weight: 400;
-      margin: 0;
-      letter-spacing: 0.02em;
-    }
-    .intro-footer {
-      position: relative;
-      z-index: 2;
-      padding-bottom: calc(24px + var(--safe-bottom));
-      text-align: center;
-      pointer-events: none;
-    }
-    #intro-dday {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--gold);
-      letter-spacing: 0.14em;
-      margin-bottom: 6px;
-    }
-    .intro-skip-hint {
-      font-size: 11px;
-      color: rgba(148, 163, 184, 0.65);
+    input, textarea, select {
+      -webkit-user-select: text;
+      user-select: text;
+      font-family: inherit;
     }
 
-    /* ================= APP SHELL ================= */
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      flex-shrink: 0;
+    }
+
+    /* App Shell */
     .app-shell {
       max-width: 480px;
       margin: 0 auto;
-      min-height: 100vh;
-      background: linear-gradient(180deg, #050a18 0%, #070e20 100%);
-      position: relative;
-      padding-bottom: calc(74px + var(--safe-bottom));
+      padding-bottom: calc(88px + env(safe-area-inset-bottom));
     }
 
-    .app-header {
-      position: sticky;
+    /* Sky Hero */
+    .sky-hero {
+      position: relative;
+      width: 100%;
+      height: 228px;
+      overflow: hidden;
+      background: #060913;
+      border-bottom: 1px solid var(--border);
+    }
+
+    #sky-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .sky-top-bar {
+      position: absolute;
       top: 0;
-      z-index: 30;
+      left: 0;
+      right: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 16px;
-      background: rgba(5, 10, 24, 0.84);
-      backdrop-filter: blur(14px);
-      border-bottom: 1px solid var(--border);
+      padding: calc(12px + env(safe-area-inset-top)) 16px 8px;
+      pointer-events: none;
     }
-    .brand-title {
+
+    .sky-top-bar > * {
+      pointer-events: auto;
+    }
+
+    .sky-dday-group {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       gap: 8px;
+    }
+
+    .sky-dday {
+      font-size: 20px;
       font-weight: 700;
-      font-size: 15px;
-      letter-spacing: 0.04em;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
     }
-    .brand-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--gold);
-      box-shadow: 0 0 10px var(--gold);
+
+    .sky-pct {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
     }
-    .header-actions {
+
+    .sky-right-group {
       display: flex;
       align-items: center;
       gap: 8px;
     }
-    .ai-badge {
-      font-size: 11px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(30, 41, 59, 0.65);
-      color: var(--text-sub);
-      cursor: pointer;
+
+    .sky-date {
+      font-size: 12px;
+      color: rgba(243, 244, 246, 0.72);
+      font-variant-numeric: tabular-nums;
     }
-    .ai-badge.gemini-on {
-      border-color: rgba(96, 165, 250, 0.45);
-      background: rgba(59, 130, 246, 0.16);
-      color: #93c5fd;
-    }
+
     .icon-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.72);
-      color: var(--text-main);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      cursor: pointer;
-      font-size: 14px;
-    }
-    .icon-btn.active {
-      border-color: var(--border-gold);
-      background: rgba(246, 224, 141, 0.16);
-      color: var(--gold);
-    }
-
-    /* ================= TABS ================= */
-    .tab-pane {
-      display: none;
-      padding: 12px 14px 20px;
-      animation: tabFade 0.22s ease;
-    }
-    .tab-pane.active { display: block; }
-    @keyframes tabFade {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    /* ================= SKY DASHBOARD CARD ================= */
-    .sky-card {
-      position: relative;
-      border-radius: 18px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      margin-bottom: 14px;
-      background: #040814;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
-    }
-    #main-sky-canvas {
-      display: block;
-      width: 100%;
-      height: 256px;
-      cursor: pointer;
-    }
-    .sky-top-bar {
-      position: absolute;
-      top: 10px;
-      left: 12px;
-      right: 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      pointer-events: none;
-    }
-    .sky-dday-pill {
-      pointer-events: auto;
-      background: rgba(4, 8, 20, 0.62);
-      backdrop-filter: blur(8px);
-      border: 1px solid rgba(246, 224, 141, 0.32);
-      border-radius: 999px;
-      padding: 4px 11px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--gold);
-    }
-    .sky-tools {
-      display: flex;
-      gap: 6px;
-      pointer-events: auto;
-    }
-    .sky-mini-btn {
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(4, 8, 20, 0.56);
-      backdrop-filter: blur(8px);
-      color: #f8fafc;
-      border-radius: 999px;
-      padding: 4px 9px;
-      font-size: 11px;
-      cursor: pointer;
-    }
-    .sky-mini-btn.active {
-      border-color: var(--gold);
-      color: var(--gold);
-    }
-    .sky-metrics {
-      padding: 12px 14px;
-      background: rgba(8, 15, 32, 0.92);
-      border-top: 1px solid var(--border);
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    .metric-col-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(11, 13, 17, 0.55);
       color: var(--text-sub);
-      margin-bottom: 5px;
-    }
-    .metric-col-head strong {
-      color: var(--text-main);
-      font-size: 13px;
-    }
-    .bar-track {
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(148, 163, 184, 0.16);
-      overflow: hidden;
-    }
-    .bar-fill {
-      height: 100%;
-      border-radius: 999px;
-      transition: width 0.35s ease;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    /* ================= COMMON CARDS & CONTROLS ================= */
+    .icon-btn:active {
+      transform: scale(0.94);
+    }
+
+    .icon-btn.active {
+      color: var(--accent);
+      border-color: var(--accent-border);
+      background: rgba(229, 193, 112, 0.14);
+    }
+
+    /* Constellation Strip */
+    .constellation-strip {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      padding: 10px 14px 4px;
+    }
+
+    .c-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 7px 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-sub);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+
+    .c-badge:active {
+      transform: scale(0.96);
+    }
+
+    .c-badge.lit {
+      border-color: var(--accent-border);
+      color: var(--text-main);
+    }
+
+    .c-badge-pct {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tab Views */
+    .tab-view {
+      display: none;
+      padding: 10px 14px 16px;
+    }
+
+    .tab-view.active {
+      display: block;
+    }
+
+    /* Cards */
     .card {
-      background: var(--bg-card);
+      background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 15px;
       margin-bottom: 12px;
+      transition: border-color 0.25s ease;
     }
+
+    .card.highlight-pulse {
+      border-color: var(--accent);
+    }
+
     .card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 11px;
       gap: 8px;
+      margin-bottom: 12px;
     }
+
     .card-title {
-      font-size: 15px;
-      font-weight: 700;
       display: flex;
       align-items: center;
       gap: 7px;
       margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: var(--text-main);
     }
-    .card-sub {
+
+    .sub-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px 12px;
+      margin-bottom: 9px;
+    }
+
+    .sub-card:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Utility Rows */
+    .row-between {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .row-gap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mt-12 {
+      margin-top: 12px;
+    }
+
+    .text-xs {
       font-size: 12px;
       color: var(--text-sub);
     }
 
-    .num-editable {
-      display: inline-flex;
-      align-items: baseline;
-      gap: 2px;
-      padding: 2px 7px;
-      border-radius: 8px;
-      background: rgba(246, 224, 141, 0.10);
-      border: 1px dashed rgba(246, 224, 141, 0.36);
-      color: var(--gold);
-      font-weight: 700;
-      cursor: pointer;
-      transition: background 0.15s ease, transform 0.1s ease;
-      user-select: none;
-    }
-    .num-editable:active {
-      transform: scale(0.96);
-      background: rgba(246, 224, 141, 0.22);
-    }
-    .num-editable.subtle {
-      background: rgba(148, 163, 184, 0.12);
-      border-color: rgba(148, 163, 184, 0.36);
-      color: var(--text-main);
+    .empty-msg {
+      padding: 18px 10px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      border-radius: 10px;
     }
 
+    /* Buttons */
     .btn {
-      border: 1px solid var(--border);
-      background: rgba(30, 41, 59, 0.72);
-      color: var(--text-main);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 600;
-      font-family: inherit;
-      cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
-      transition: background 0.15s ease, transform 0.1s ease;
-    }
-    .btn:active { transform: scale(0.97); }
-    .btn-primary {
-      background: linear-gradient(135deg, #2563eb, #4f46e5);
-      border-color: rgba(147, 197, 253, 0.4);
-      color: #fff;
-    }
-    .btn-gold {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(246, 224, 141, 0.18));
-      border-color: var(--border-gold);
-      color: var(--gold);
-    }
-    .btn-danger {
-      background: rgba(244, 63, 94, 0.12);
-      border-color: rgba(244, 63, 94, 0.35);
-      color: #fda4af;
-    }
-    .btn-sm { padding: 5px 9px; font-size: 12px; border-radius: 8px; }
-    .btn-xs { padding: 3px 7px; font-size: 11px; border-radius: 7px; }
-    .btn-full { width: 100%; }
-
-    .input, .select, .textarea {
-      width: 100%;
-      background: rgba(7, 13, 28, 0.85);
-      border: 1px solid var(--border);
+      padding: 9px 13px;
       border-radius: 10px;
-      padding: 9px 11px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
       color: var(--text-main);
-      font-family: inherit;
       font-size: 13px;
-      outline: none;
-    }
-    .input:focus, .select:focus, .textarea:focus {
-      border-color: rgba(96, 165, 250, 0.65);
-    }
-    .input-compact-month {
-      background: rgba(7, 13, 28, 0.85);
-      border: 1px dashed rgba(246, 224, 141, 0.38);
-      border-radius: 8px;
-      padding: 3px 7px;
-      color: var(--gold);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 700;
-      outline: none;
-      color-scheme: dark;
-    }
-    .input-with-unit {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-    .input-with-unit .input { padding-right: 32px; }
-    .input-unit-suffix {
-      position: absolute;
-      right: 11px;
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--gold);
-      pointer-events: none;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
     }
 
-    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .btn:active {
+      transform: scale(0.97);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #111318;
+      border-color: var(--accent);
+    }
+
+    .btn-gold {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
+    }
+
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.1);
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.28);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+      padding: 5px;
+    }
+
+    .btn-sm {
+      padding: 7px 11px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
+    .btn-xs {
+      padding: 5px 8px;
+      font-size: 11px;
+      border-radius: 8px;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    /* Pills & Segmented Tabs */
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
     .pill {
       padding: 6px 11px;
       border-radius: 999px;
-      border: 1px solid var(--border);
-      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
       color: var(--text-sub);
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      transition: transform 0.12s ease;
     }
+
+    .pill:active {
+      transform: scale(0.96);
+    }
+
     .pill.active {
-      border-color: var(--border-gold);
-      background: rgba(246, 224, 141, 0.16);
-      color: var(--gold);
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent-border);
     }
 
     .seg-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 4px;
-      padding: 4px;
-      border-radius: 11px;
-      background: rgba(7, 13, 28, 0.8);
+      padding: 3px;
+      background: var(--bg);
+      border-radius: 10px;
       border: 1px solid var(--border);
-      margin-bottom: 12px;
+      margin-bottom: 11px;
     }
+
     .seg-btn {
+      padding: 7px 8px;
       border: none;
+      border-radius: 7px;
       background: transparent;
       color: var(--text-sub);
-      padding: 7px 6px;
-      border-radius: 8px;
       font-size: 12px;
       font-weight: 600;
-      font-family: inherit;
       cursor: pointer;
     }
+
     .seg-btn.active {
-      background: rgba(59, 130, 246, 0.22);
-      color: #e0f2fe;
-      border: 1px solid rgba(96, 165, 250, 0.35);
+      background: var(--surface-2);
+      color: var(--text-main);
     }
 
-    .sec-warn {
-      display: none;
-      margin-top: 6px;
-      padding: 8px 10px;
-      border-radius: 9px;
-      background: rgba(244, 63, 94, 0.15);
-      border: 1px solid rgba(244, 63, 94, 0.45);
-      color: #fecdd3;
+    /* Inputs (16px to prevent iOS Safari auto-zoom) */
+    .input, .textarea, .select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-main);
+      font-size: 16px;
+      outline: none;
+    }
+
+    .input:focus, .textarea:focus, .select:focus {
+      border-color: var(--accent-border);
+    }
+
+    .textarea {
+      resize: vertical;
+      min-height: 76px;
+      line-height: 1.5;
+    }
+
+    .input-compact-month {
+      padding: 5px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-main);
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .form-field {
+      margin-bottom: 12px;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 5px;
       font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
     }
-    .sec-warn.show { display: block; }
 
-    /* ================= TIMEBLOCKS ================= */
+    .input-with-unit {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .input-with-unit .input {
+      padding-right: 46px;
+    }
+
+    .input-unit-suffix {
+      position: absolute;
+      right: 12px;
+      font-size: 13px;
+      color: var(--text-sub);
+      pointer-events: none;
+    }
+
+    /* Editable Numbers & Steppers */
+    .num-editable {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .num-editable.subtle {
+      background: var(--surface-2);
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-main);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .step-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Progress Bar */
+    .bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+
+    /* Stat Row & Timeblocks */
+    .stat-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 7px;
+    }
+
     .block-item {
       display: flex;
       align-items: center;
       gap: 10px;
       padding: 10px 11px;
-      border-radius: 12px;
-      background: rgba(9, 16, 34, 0.72);
+      border-radius: 11px;
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      margin-bottom: 8px;
+      margin-bottom: 7px;
     }
-    .block-item.done {
-      opacity: 0.68;
-      border-color: rgba(246, 224, 141, 0.28);
-    }
+
     .block-item.done .block-title {
       text-decoration: line-through;
-      color: var(--text-sub);
+      color: var(--text-muted);
     }
+
     .check-circle {
-      width: 24px;
-      height: 24px;
-      padding: 0;
-      border-radius: 50%;
-      border: 2px solid rgba(148, 163, 184, 0.5);
-      background: transparent;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border-strong);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
       cursor: pointer;
-      font-size: 13px;
-      font-weight: 700;
-      color: #040814;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
-    .check-circle:active { transform: scale(0.9); }
+
     .check-circle.checked {
-      background: var(--gold);
-      border-color: var(--gold);
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #111318;
     }
-    .block-body { flex: 1; min-width: 0; }
+
+    .block-body {
+      flex: 1;
+      min-width: 0;
+    }
+
     .block-meta {
       display: flex;
       align-items: center;
@@ -537,333 +594,100 @@
       font-size: 11px;
       color: var(--text-sub);
       margin-bottom: 2px;
+      font-variant-numeric: tabular-nums;
     }
-    .block-title { font-size: 13px; font-weight: 600; word-break: break-word; }
 
-    /* ================= FITNESS & FINANCE SCROLLABLE GRAPHS ================= */
-    .stat-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 9px 10px;
-      border-radius: 11px;
-      background: rgba(9, 16, 34, 0.7);
-      border: 1px solid var(--border);
-      margin-bottom: 7px;
-      gap: 8px;
-    }
-    .stepper { display: inline-flex; align-items: center; gap: 6px; }
-    .step-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: rgba(30, 41, 59, 0.82);
+    .block-title {
+      font-size: 13px;
+      font-weight: 600;
       color: var(--text-main);
-      font-weight: 700;
-      font-size: 14px;
-      cursor: pointer;
     }
+
+    .theme-tag {
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .coach-note {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border-left: 2px solid var(--accent);
+      font-size: 12px;
+      color: var(--text-main);
+      margin-bottom: 10px;
+      display: none;
+    }
+
+    .sec-warn {
+      display: none;
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--danger);
+    }
+
+    .sec-warn.show {
+      display: block;
+    }
+
+    /* Fitness Grades */
     .grade-badge {
       display: inline-block;
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 5px;
+      font-size: 10px;
       font-weight: 700;
+      margin-left: 4px;
+      background: var(--bg);
+      color: var(--text-sub);
     }
-    .grade-특급 { background: rgba(246, 224, 141, 0.22); color: #fde68a; border: 1px solid rgba(246, 224, 141, 0.5); }
-    .grade-1급 { background: rgba(96, 165, 250, 0.2); color: #93c5fd; }
-    .grade-2급 { background: rgba(52, 211, 153, 0.2); color: #6ee7b7; }
-    .grade-3급 { background: rgba(251, 191, 36, 0.16); color: #fcd34d; }
-    .grade-불합격 { background: rgba(244, 63, 94, 0.18); color: #fda4af; }
 
+    .grade-특급 {
+      color: var(--accent);
+      border: 1px solid var(--accent-border);
+    }
+
+    .grade-1급 {
+      color: var(--emerald);
+    }
+
+    /* Finance Chart */
     .graph-scroll-wrap {
       overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      background: rgba(6, 12, 26, 0.85);
+      padding: 8px 4px 4px;
+      background: var(--bg);
+      border-radius: 10px;
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px 6px 6px;
-      cursor: grab;
-      user-select: none;
     }
-    .graph-scroll-wrap:active { cursor: grabbing; }
-    .graph-scroll-wrap::-webkit-scrollbar { height: 5px; }
-    .graph-scroll-wrap::-webkit-scrollbar-thumb {
-      background: rgba(148, 163, 184, 0.35);
-      border-radius: 999px;
-    }
+
     .finance-bar-strip {
       display: flex;
       align-items: flex-end;
-      gap: 8px;
-      height: 102px;
-      padding: 8px 4px 2px;
-      min-width: 100%;
-      width: max-content;
+      gap: 12px;
+      min-height: 86px;
+      padding: 0 8px;
     }
+
     .finance-bar-col {
-      flex: 0 0 54px;
-      width: 54px;
-      height: 100%;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: flex-end;
       gap: 4px;
+      min-width: 34px;
     }
+
     .finance-bar-pillar {
-      width: 32px;
-      border-radius: 6px 6px 2px 2px;
-      background: linear-gradient(180deg, #34d399, #059669);
-      transition: height 0.25s ease;
+      width: 14px;
+      border-radius: 4px 4px 2px 2px;
+      background: var(--accent);
     }
 
-    /* ================= BOOK & LEARNING & FINANCE CARDS ================= */
-    .sub-card {
-      background: rgba(9, 16, 34, 0.72);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 11px;
-      margin-bottom: 9px;
-    }
-    .star-bar {
-      display: inline-flex;
-      align-items: center;
-      gap: 2px;
-      color: var(--gold);
-      font-size: 14px;
-      cursor: pointer;
-    }
-    .star-bar .star-dim { color: rgba(148, 163, 184, 0.3); }
-
-    /* ================= DISCHARGE MILESTONES (LONG-PRESS DRAG & AUTO-SCROLL) ================= */
-    .milestone-row {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      padding: 9px 10px;
-      border-radius: 10px;
-      background: rgba(6, 12, 26, 0.78);
-      border: 1px solid var(--border);
-      margin-bottom: 6px;
-      user-select: none;
-      -webkit-user-select: none;
-      -webkit-touch-callout: none;
-      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
-    }
-    .milestone-row.dragging {
-      transform: scale(1.025);
-      border-color: var(--gold);
-      background: rgba(246, 224, 141, 0.16);
-      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(246, 224, 141, 0.4);
-      position: relative;
-      z-index: 20;
-    }
-    .drag-handle {
-      color: var(--text-muted);
-      font-size: 16px;
-      padding: 2px 3px;
-      cursor: grab;
-      touch-action: none;
-      flex-shrink: 0;
-    }
-    .milestone-text {
-      flex: 1;
-      font-size: 13px;
-      min-width: 0;
-      word-break: break-word;
-      cursor: pointer;
-    }
-    .milestone-text.done {
-      text-decoration: line-through;
-      color: var(--text-muted);
-    }
-
-    /* ================= CALENDAR (WITH MULTI-DAY SCHEDULE SPANS) ================= */
-    .cal-grid {
-      display: grid;
-      grid-template-columns: repeat(7, 1fr);
-      gap: 4px;
-      text-align: center;
-    }
-    .cal-dow {
-      font-size: 11px;
-      color: var(--text-muted);
-      padding-bottom: 4px;
-    }
-    .cal-cell {
-      aspect-ratio: 1;
-      border-radius: 10px;
-      border: 1px solid transparent;
-      background: rgba(9, 16, 34, 0.65);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      cursor: pointer;
-      position: relative;
-      overflow: hidden;
-      padding-bottom: 4px;
-    }
-    .cal-cell.empty { background: transparent; cursor: default; }
-    .cal-cell.today { border-color: rgba(96, 165, 250, 0.65); }
-    .cal-cell.selected { border-color: var(--gold); background: rgba(246, 224, 141, 0.14); }
-    .cal-star-dot {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      margin-top: 2px;
-      background: var(--gold);
-      box-shadow: 0 0 7px var(--gold);
-    }
-    .cal-sched-bar {
-      position: absolute;
-      bottom: 3px;
-      left: 3px;
-      right: 3px;
-      height: 4px;
-      border-radius: 999px;
-      background: #38bdf8;
-    }
-    .cal-sched-bar.span-start { right: 0; border-radius: 999px 0 0 999px; }
-    .cal-sched-bar.span-mid   { left: 0; right: 0; border-radius: 0; }
-    .cal-sched-bar.span-end   { left: 0; border-radius: 0 999px 999px 0; }
-    .cal-sched-bar.type-휴가  { background: #34d399; }
-    .cal-sched-bar.type-시험  { background: #fbbf24; }
-    .cal-sched-bar.type-외출  { background: #60a5fa; }
-    .cal-sched-bar.type-개인  { background: #c084fc; }
-
-    /* ================= DRAG-TRIGGERED FLOATING BOTTOM NAV ================= */
-    #nav-peek-handle {
-      position: fixed;
-      bottom: calc(6px + var(--safe-bottom));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 45;
-      padding: 6px 26px;
-      cursor: pointer;
-      opacity: 0.72;
-      transition: opacity 0.25s ease;
-    }
-    #nav-peek-handle.hidden { opacity: 0; pointer-events: none; }
-    .peek-bar {
-      width: 44px;
-      height: 4px;
-      border-radius: 999px;
-      background: rgba(246, 224, 141, 0.55);
-      box-shadow: 0 0 10px rgba(246, 224, 141, 0.35);
-    }
-
-    #floating-nav {
-      position: fixed;
-      bottom: calc(14px + var(--safe-bottom));
-      left: 50%;
-      transform: translate(-50%, 130%);
-      width: min(444px, calc(100vw - 24px));
-      z-index: 60;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 4px;
-      padding: 7px;
-      border-radius: 20px;
-      background: rgba(10, 18, 38, 0.92);
-      backdrop-filter: blur(18px);
-      border: 1px solid rgba(246, 224, 141, 0.28);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
-      opacity: 0;
-      pointer-events: none;
-      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
-    }
-    #floating-nav.visible {
-      transform: translate(-50%, 0);
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .nav-btn {
-      border: none;
-      background: transparent;
-      color: var(--text-sub);
-      border-radius: 13px;
-      padding: 8px 4px;
-      font-family: inherit;
-      font-size: 11px;
-      font-weight: 600;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 3px;
-      cursor: pointer;
-    }
-    .nav-btn .nav-ico { font-size: 17px; line-height: 1; }
-    .nav-btn.active {
-      background: rgba(246, 224, 141, 0.16);
-      color: var(--gold);
-    }
-
-    /* ================= MODALS & TOAST ================= */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: rgba(2, 6, 18, 0.74);
-      backdrop-filter: blur(6px);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 16px 12px calc(16px + var(--safe-bottom));
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal-box {
-      width: 100%;
-      max-width: 440px;
-      background: #0d1730;
-      border: 1px solid rgba(246, 224, 141, 0.26);
-      border-radius: 20px;
-      padding: 18px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
-      max-height: 85vh;
-      overflow-y: auto;
-    }
-    .modal-title {
-      font-size: 15px;
-      font-weight: 700;
-      margin: 0 0 12px;
-      color: var(--gold);
-    }
-    .form-field { margin-bottom: 11px; }
-    .form-label {
-      display: block;
-      font-size: 12px;
-      color: var(--text-sub);
-      margin-bottom: 5px;
-      font-weight: 600;
-    }
-    .modal-actions { display: flex; gap: 8px; margin-top: 14px; }
-
-    #toast {
-      position: fixed;
-      top: 64px;
-      left: 50%;
-      transform: translate(-50%, -18px);
-      z-index: 200;
-      background: rgba(15, 23, 42, 0.96);
-      border: 1px solid var(--border-gold);
-      color: var(--gold);
-      padding: 9px 16px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease, transform 0.22s ease;
-      max-width: 90vw;
-      text-align: center;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-    }
-    #toast.show { opacity: 1; transform: translate(-50%, 0); }
-
+    /* Switch (Single Accent Tone) */
     .switch {
       position: relative;
       display: inline-block;
@@ -871,331 +695,474 @@
       height: 24px;
       flex-shrink: 0;
     }
-    .switch input { opacity: 0; width: 0; height: 0; }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
     .switch-slider {
       position: absolute;
       inset: 0;
-      cursor: pointer;
-      background: rgba(100, 116, 139, 0.4);
       border-radius: 999px;
-      transition: 0.2s;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
     }
-    .switch-slider:before {
+
+    .switch-slider::before {
       content: "";
       position: absolute;
-      height: 18px;
       width: 18px;
-      left: 3px;
-      bottom: 3px;
-      background: #fff;
+      height: 18px;
+      left: 2px;
+      top: 2px;
       border-radius: 50%;
-      transition: 0.2s;
+      background: var(--text-sub);
+      transition: transform 0.2s ease, background 0.2s ease;
     }
-    .switch input:checked + .switch-slider { background: #3b82f6; }
-    .switch input:checked + .switch-slider:before { transform: translateX(18px); }
 
-    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .row-gap { display: flex; align-items: center; gap: 6px; }
-    .mt-8 { margin-top: 8px; }
-    .mt-12 { margin-top: 12px; }
-    .text-xs { font-size: 11px; color: var(--text-sub); }
-    .empty-msg { text-align: center; color: var(--text-muted); font-size: 12px; padding: 14px 6px; }
+    .switch input:checked + .switch-slider {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+    }
+
+    .switch input:checked + .switch-slider::before {
+      transform: translateX(18px);
+      background: var(--accent);
+    }
+
+    /* Calendar */
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .cal-dow {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    .cal-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      height: 38px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+
+    .cal-cell.empty {
+      cursor: default;
+    }
+
+    .cal-cell.today {
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .cal-cell.selected {
+      background: var(--surface-2);
+      border: 1px solid var(--border-strong);
+    }
+
+    .cal-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    /* Status Dot */
+    .status-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .status-dot.on {
+      background: var(--emerald);
+    }
+
+    /* Floating Bottom Navigation */
+    .floating-nav {
+      position: fixed;
+      left: 50%;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: calc(100% - 28px);
+      max-width: 452px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(19, 22, 29, 0.94);
+      border: 1px solid var(--border-strong);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      z-index: 40;
+      touch-action: pan-x;
+    }
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 6px 4px;
+      border: none;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, color 0.15s ease;
+    }
+
+    .nav-btn:active {
+      transform: scale(0.95);
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    /* Bottom-Sheet Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 80;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 480px;
+      background: var(--surface);
+      border-top: 1px solid var(--border-strong);
+      border-radius: 20px 20px 0 0;
+      padding: 10px 18px calc(22px + env(safe-area-inset-bottom));
+      max-height: 86vh;
+      overflow-y: auto;
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      margin: 0 auto 14px;
+    }
+
+    .modal-title {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    /* Minimal Optional Intro Overlay */
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      background: #060913;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      z-index: 100;
+      transition: opacity 0.22s ease;
+      cursor: pointer;
+    }
+
+    .intro-overlay.open {
+      display: flex;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(84px + env(safe-area-inset-bottom));
+      transform: translate(-50%, 10px);
+      background: #1F2430;
+      color: var(--text-main);
+      border: 1px solid var(--border-strong);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 95;
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
   </style>
 </head>
 <body>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-  <!-- ================= NIGHT MARCH INTRO OVERLAY ================= -->
-  <div id="intro-overlay" class="hidden" onclick="ML.dismissIntro()">
-    <canvas id="intro-canvas"></canvas>
-    <div class="intro-text-wrap">
-      <div class="intro-brand">MILLI-LOG</div>
-      <p id="intro-quote-en">Same road, different stride.</p>
-      <p id="intro-quote-ko">같은 길이라도, 다른 발걸음으로.</p>
-    </div>
-    <div class="intro-footer">
-      <div id="intro-dday">D-000</div>
-      <div class="intro-skip-hint">화면을 터치하면 바로 시작합니다</div>
-    </div>
+  <!-- Optional Minimal Splash (Off by default) -->
+  <div id="intro-overlay" class="intro-overlay" onclick="ML.skipIntro()">
+    <div id="intro-dday" class="num" style="font-size:32px; font-weight:700; color:var(--text-main);">D-0</div>
+    <div id="intro-sub" class="text-xs num" style="color:var(--accent);">복무율 0.0%</div>
   </div>
 
-  <!-- ================= MAIN APP SHELL ================= -->
   <div class="app-shell">
-    <header class="app-header">
-      <div class="brand-title">
-        <span class="brand-dot"></span>
-        <span>MILLI-LOG</span>
-        <span class="text-xs" style="font-weight:500;">v2.1</span>
-      </div>
-      <div class="header-actions">
-        <button id="ai-mode-badge" class="ai-badge" onclick="ML.switchTab('settings')">로컬 비서</button>
-        <button id="btn-nav-toggle-top" class="icon-btn" title="메뉴 열기" onclick="ML.showFloatingNav(true)">☰</button>
+    <!-- Sky Canvas Hero -->
+    <header class="sky-hero">
+      <canvas id="sky-canvas"></canvas>
+      <div class="sky-top-bar">
+        <div class="sky-dday-group">
+          <span id="header-dday" class="sky-dday">D-0</span>
+          <span id="header-pct" class="sky-pct">0.0%</span>
+        </div>
+        <div class="sky-right-group">
+          <span id="header-date" class="sky-date"></span>
+          <button id="btn-night-peek" type="button" class="icon-btn" title="밤하늘 보기" onclick="ML.toggleNightPeek()">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+        </div>
       </div>
     </header>
 
-    <!-- ================= TAB 1: HOME (오늘의 정비) ================= -->
-    <section id="tab-home" class="tab-pane active">
-      <div class="sky-card">
-        <canvas id="main-sky-canvas"></canvas>
-        <div class="sky-top-bar">
-          <div id="sky-dday" class="sky-dday-pill">D-000</div>
-          <div class="sky-tools">
-            <button id="btn-night-sky" class="sky-mini-btn" onclick="ML.toggleNightVision()">🌙 밤하늘</button>
-            <button id="btn-replay-sky" class="sky-mini-btn" onclick="ML.replaySky()">↻ 여명</button>
-          </div>
-        </div>
-        <div class="sky-metrics">
-          <div>
-            <div class="metric-col-head">
-              <span>복무 진행률</span>
-              <strong id="sky-service-pct">0%</strong>
-            </div>
-            <div class="bar-track">
-              <div id="sky-service-bar" class="bar-fill" style="width:0%; background:linear-gradient(90deg,#60a5fa,#f6e08d);"></div>
-            </div>
-          </div>
-          <div>
-            <div class="metric-col-head">
-              <span>5대 목표 달성률</span>
-              <strong id="sky-goal-pct" style="color:var(--gold);">0%</strong>
-            </div>
-            <div class="bar-track">
-              <div id="sky-goal-bar" class="bar-fill" style="width:0%; background:linear-gradient(90deg,#c084fc,#fbbf24);"></div>
-            </div>
-          </div>
-        </div>
-      </div>
+    <!-- 5 Theme Quick Progress Strip -->
+    <div id="constellation-strip" class="constellation-strip"></div>
 
-      <!-- Available Time & AI Routine Planner -->
+    <!-- TAB 1: HOME -->
+    <main id="tab-home" class="tab-view active">
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">⚡ 오늘의 개인정비 배분</h2>
-          <span id="home-day-type-badge" class="text-xs">주중 · 18:00~</span>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            오늘 개인정비
+          </h2>
+          <span class="text-xs">가용 <span id="home-hours-display" class="num-editable" onclick="ML.editTodayHours()">2.5</span>시간</span>
         </div>
-
-        <div class="row-between" style="margin-bottom:8px;">
-          <span class="card-sub">가용 자유시간</span>
-          <span id="home-avail-display" class="num-editable" onclick="ML.editHomeAvailHours()">2.0시간</span>
-        </div>
-        <input id="home-avail-slider" type="range" min="0.5" max="6" step="0.5" value="2" style="width:100%; accent-color:#f6e08d; margin-bottom:12px;" oninput="ML.onAvailSlider(this.value)" />
 
         <div class="row-between" style="margin-bottom:10px;">
-          <span class="card-sub">오늘 컨디션</span>
-          <div id="home-cond-group" class="pill-row">
-            <button class="pill" data-cond="high" onclick="ML.setCondition('high')">상 🔥</button>
-            <button class="pill active" data-cond="mid" onclick="ML.setCondition('mid')">중 ✨</button>
-            <button class="pill" data-cond="low" onclick="ML.setCondition('low')">하 🌙</button>
+          <span class="text-xs">컨디션</span>
+          <div id="home-cond-pills" class="pill-row">
+            <button type="button" class="pill" data-cond="high" onclick="ML.setCondition('high')">좋음</button>
+            <button type="button" class="pill active" data-cond="mid" onclick="ML.setCondition('mid')">보통</button>
+            <button type="button" class="pill" data-cond="low" onclick="ML.setCondition('low')">피곤함</button>
           </div>
         </div>
 
         <div style="margin-bottom:12px;">
-          <div class="card-sub" style="margin-bottom:6px;">배분할 테마 선택 (별자리 연동)</div>
+          <div class="text-xs" style="margin-bottom:6px;">포함 항목</div>
           <div id="home-theme-pills" class="pill-row"></div>
         </div>
 
-        <button id="btn-gen-routine" class="btn btn-primary btn-full" onclick="ML.generateRoutine()">
-          ✨ AI 스마트 루틴 자동 배분하기
-        </button>
-        <div id="home-coach-note" class="text-xs mt-8" style="color:#bfdbfe; display:none;"></div>
+        <div style="display:grid; grid-template-columns:1fr auto; gap:8px;">
+          <button id="btn-ai-routine" type="button" class="btn btn-primary btn-full" onclick="ML.generateRoutine()">일정 자동 배분</button>
+          <button type="button" class="btn" onclick="ML.openAddBlockModal()">+ 추가</button>
+        </div>
       </div>
 
-      <!-- Today's Timeblocks -->
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">🗓️ 오늘의 타임블록</h2>
-          <button class="btn btn-xs btn-gold" onclick="ML.openAddBlockModal()">+ 직접 추가</button>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            타임블록
+          </h2>
         </div>
-        <div id="home-blocks-list"></div>
+        <div id="ai-coach-note" class="coach-note"></div>
+        <div id="timeblock-list"></div>
       </div>
 
-      <!-- One-line Reflection -->
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">✨ 오늘의 별빛 기록지</h2>
-          <span class="text-xs">로컬 전용 · 보안 필터</span>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            오늘 한 줄
+          </h2>
+          <span id="reflection-saved-hint" class="text-xs"></span>
         </div>
-        <textarea id="home-reflection-input" class="textarea" rows="2" placeholder="오늘 개인정비에서 느낀 점이나 작은 성취를 한 줄로 남겨보세요." oninput="ML.checkReflectionInput(this.value)"></textarea>
-        <div id="home-sec-warn" class="sec-warn"></div>
-        <button class="btn btn-gold btn-full mt-8" onclick="ML.saveTodayReflection()">오늘의 한 줄 저장</button>
+        <textarea id="reflection-input" class="textarea" placeholder="오늘 어땠나요?" oninput="ML.onReflectionInput(this.value)"></textarea>
+        <div id="reflection-sec-warn" class="sec-warn"></div>
+        <div style="margin-top:8px; display:flex; justify-content:flex-end;">
+          <button type="button" class="btn btn-sm btn-gold" onclick="ML.saveReflection()">저장</button>
+        </div>
       </div>
-    </section>
+    </main>
 
-    <!-- ================= TAB 2: THEMES (테마별 기록) ================= -->
-    <section id="tab-themes" class="tab-pane">
-      <div class="text-xs" style="margin-bottom:10px; padding:0 2px;">
-        💡 노란 점선으로 표시된 <strong>모든 숫자</strong>를 누르면 키보드로 바로 입력할 수 있습니다.
-      </div>
+    <!-- TAB 2: THEMES -->
+    <main id="tab-themes" class="tab-view">
       <div id="themes-container"></div>
-    </section>
+    </main>
 
-    <!-- ================= TAB 3: CALENDAR (별빛 달력·일정) ================= -->
-    <section id="tab-calendar" class="tab-pane">
+    <!-- TAB 3: CALENDAR -->
+    <main id="tab-calendar" class="tab-view">
       <div class="card">
         <div class="card-head">
-          <button class="btn btn-xs" onclick="ML.moveCalMonth(-1)">◀</button>
-          <h2 id="cal-month-label" class="card-title">2026년 11월</h2>
-          <button class="btn btn-xs" onclick="ML.moveCalMonth(1)">▶</button>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            월간 기록
+          </h2>
+          <div class="row-gap">
+            <button type="button" class="btn btn-xs" onclick="ML.changeCalMonth(-1)">이전</button>
+            <strong id="cal-month-label" class="num" style="font-size:13px; min-width:74px; text-align:center;"></strong>
+            <button type="button" class="btn btn-xs" onclick="ML.changeCalMonth(1)">다음</button>
+          </div>
         </div>
         <div id="cal-grid" class="cal-grid"></div>
-        <div class="row-gap mt-8" style="justify-content:flex-end; font-size:10px; color:var(--text-muted);">
-          <span>● 별빛 기록</span>
-          <span style="color:#34d399;">▬ 휴가</span>
-          <span style="color:#fbbf24;">▬ 시험</span>
-          <span style="color:#60a5fa;">▬ 외출</span>
-          <span style="color:#c084fc;">▬ 개인</span>
-        </div>
+        <div id="cal-day-detail" class="sub-card"></div>
       </div>
 
-      <div id="cal-day-detail" class="card"></div>
-
-      <!-- Personal D-Day Schedules (Single & Multi-Day) -->
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">📌 개인 일정 D-Day</h2>
-          <span class="text-xs">하루 · 연일(기간) 등록</span>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            주간 요약
+          </h2>
+          <button id="btn-ai-weekly" type="button" class="btn btn-xs btn-gold" onclick="ML.generateWeeklyReport()">리포트 생성</button>
         </div>
-        <div style="display:grid; grid-template-columns:1fr 112px; gap:6px; margin-bottom:6px;">
-          <input id="sched-title" class="input" placeholder="예: 정기휴가, 토익 시험" />
-          <select id="sched-type" class="select">
-            <option value="휴가">🌴 휴가</option>
-            <option value="시험">📝 시험</option>
-            <option value="외출">🚶 외출/외박</option>
-            <option value="개인">⭐ 개인</option>
-          </select>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px;">
-          <div>
-            <label class="text-xs" style="display:block; margin-bottom:3px;">시작일 (필수)</label>
-            <input id="sched-date" type="date" class="input" onchange="ML.onSchedStartChange(this.value)" />
-          </div>
-          <div>
-            <label class="text-xs" style="display:block; margin-bottom:3px;">종료일 (연일 시 선택)</label>
-            <input id="sched-end-date" type="date" class="input" />
-          </div>
-        </div>
-        <button class="btn btn-gold btn-full" style="margin-bottom:10px;" onclick="ML.addSchedule()">+ 개인 일정 추가</button>
-        <div id="sched-list"></div>
+        <div id="weekly-summary-box" class="text-xs num" style="margin-bottom:8px;"></div>
+        <div id="weekly-report-box" class="sub-card" style="white-space:pre-line; font-size:13px; line-height:1.6;"></div>
       </div>
+    </main>
 
-      <!-- AI Weekly Report -->
+    <!-- TAB 4: SETTINGS -->
+    <main id="tab-settings" class="tab-view">
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">🌠 주간 성장 리포트</h2>
-          <button id="btn-gen-weekly" class="btn btn-xs btn-primary" onclick="ML.generateWeeklyReport()">리포트 생성</button>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            복무 일정 및 기본 시간
+          </h2>
         </div>
-        <div id="weekly-report-box" class="card-sub" style="white-space:pre-line; line-height:1.65;">
-          버튼을 눌러 최근 7일간의 별빛 기록과 5대 테마 성장 균형을 분석해 보세요.
-        </div>
-      </div>
-    </section>
 
-    <!-- ================= TAB 4: SETTINGS (설정 & 백업) ================= -->
-    <section id="tab-settings" class="tab-pane">
-      <!-- Service Dates & Sky Preview -->
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">🌅 복무 기간 &amp; 하늘 설정</h2>
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
           <div>
             <label class="form-label">입대일</label>
-            <input id="set-enlist" type="date" class="input" onchange="ML.updateServiceDates()" />
+            <input id="set-start-date" type="date" class="input" onchange="ML.updateServiceDates()" />
           </div>
           <div>
             <label class="form-label">전역일</label>
-            <input id="set-discharge" type="date" class="input" onchange="ML.updateServiceDates()" />
+            <input id="set-end-date" type="date" class="input" onchange="ML.updateServiceDates()" />
           </div>
         </div>
-        <div class="row-between" style="margin-bottom:4px;">
-          <span class="card-sub">하늘 여명 미리보기 (테스트용)</span>
-          <div class="row-gap">
-            <span id="set-preview-val" class="text-xs" style="color:var(--gold);">실제 복무율</span>
-            <button class="btn btn-xs" onclick="ML.resetSkyPreview()">초기화</button>
-          </div>
-        </div>
-        <input id="set-preview-slider" type="range" min="0" max="100" step="1" value="0" style="width:100%; accent-color:#f6e08d;" oninput="ML.onSkyPreviewSlide(this.value)" />
-      </div>
 
-      <!-- Weekday / Weekend Maintenance Defaults -->
-      <div class="card">
-        <div class="card-head">
-          <h2 class="card-title">⏰ 기본 개인정비 시간</h2>
+        <div class="stat-row">
+          <span style="font-size:13px;">주중 기본 개인정비</span>
+          <span class="text-xs"><span id="set-weekday-hours" class="num-editable" onclick="ML.editDefaultHours('weekdayHours')">2.5</span> 시간</span>
         </div>
         <div class="stat-row">
-          <div>
-            <div style="font-weight:600;">주중 (월~금)</div>
-            <div class="text-xs">18:00 기준 자동 세팅</div>
-          </div>
-          <span id="set-weekday-hours" class="num-editable" onclick="ML.editDefaultHours('weekday')">2.0시간</span>
+          <span style="font-size:13px;">주말 기본 개인정비</span>
+          <span class="text-xs"><span id="set-weekend-hours" class="num-editable" onclick="ML.editDefaultHours('weekendHours')">5.0</span> 시간</span>
         </div>
-        <div class="stat-row" style="margin-bottom:0;">
-          <div>
-            <div style="font-weight:600;">주말 (토·일)</div>
-            <div class="text-xs">13:00 기준 자동 세팅</div>
-          </div>
-          <span id="set-weekend-hours" class="num-editable" onclick="ML.editDefaultHours('weekend')">4.0시간</span>
-        </div>
-      </div>
 
-      <!-- Intro Toggle -->
-      <div class="card">
-        <div class="row-between">
-          <div>
-            <div style="font-weight:700;">🌌 야간행군 입장 인트로</div>
-            <div class="text-xs">앱 실행 시 세션당 1회 재생 (탭 시 즉시 스킵)</div>
+        <div class="sub-card" style="margin-top:8px;">
+          <div class="row-between" style="margin-bottom:6px;">
+            <span class="text-xs">하늘 미리보기</span>
+            <div class="row-gap">
+              <span id="set-preview-pct-label" class="text-xs num">실제 0.0%</span>
+              <button type="button" class="btn btn-xs" onclick="ML.resetPreviewPct()">복원</button>
+            </div>
           </div>
+          <input id="set-preview-pct" type="range" min="0" max="100" value="0" style="width:100%; accent-color:var(--accent);" oninput="ML.onPreviewPct(this.value)" />
+        </div>
+
+        <div class="row-between" style="margin-top:10px;">
+          <span style="font-size:13px;">시작 시 D-Day 화면 표시</span>
           <label class="switch">
-            <input id="set-intro-toggle" type="checkbox" checked onchange="ML.toggleIntroSetting(this.checked)" />
+            <input id="set-intro-toggle" type="checkbox" onchange="ML.toggleIntroSetting(this.checked)" />
             <span class="switch-slider"></span>
           </label>
         </div>
-        <button class="btn btn-sm btn-gold btn-full mt-12" onclick="ML.previewIntro()">야간행군 인트로 지금 감상하기</button>
       </div>
 
-      <!-- Real Gemini AI API Settings -->
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">🤖 Gemini AI 비서 연동</h2>
-          <span id="set-ai-status" class="text-xs">미연동 (로컬 모드)</span>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+            AI 연결 설정
+          </h2>
+          <div class="row-gap">
+            <span id="set-ai-dot" class="status-dot"></span>
+            <span id="set-ai-status" class="text-xs">로컬 규칙 모드</span>
+          </div>
         </div>
-        <p class="text-xs" style="margin:0 0 10px; line-height:1.55;">
-          공용 서버 AI가 활성화된 경우 키를 입력하지 않아도 바로 작동합니다. 개인 무료 Gemini API 키를 등록하면 본인 전용 한도로 사용되며, 키는 <strong>내 기기 브라우저(localStorage)</strong>에만 저장됩니다.
-        </p>
-        <div class="row-gap" style="margin-bottom:8px;">
-          <input id="set-api-key" type="password" class="input" placeholder="AIza... 형식의 개인 Gemini API 키 (선택)" />
-          <button class="btn btn-sm" onclick="ML.toggleApiKeyVis()">👁️</button>
+        <div class="form-field">
+          <label class="form-label">개인 Gemini API 키 (선택 · 내 기기에만 저장)</label>
+          <input id="set-api-key" type="password" class="input" placeholder="AIza..." />
         </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <button class="btn btn-primary btn-sm" onclick="ML.saveApiKey()">키 저장</button>
-          <button class="btn btn-gold btn-sm" onclick="ML.testApiKey()">연결 테스트</button>
+        <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:6px;">
+          <button type="button" class="btn btn-sm btn-gold" onclick="ML.saveApiKeySetting()">저장</button>
+          <button type="button" class="btn btn-sm" onclick="ML.testApiKey()">연결 테스트</button>
+          <button type="button" class="btn btn-sm" onclick="ML.clearApiKeySetting()">삭제</button>
         </div>
-        <div id="api-test-result" class="text-xs mt-8" style="display:none;"></div>
+        <div id="api-test-result" class="text-xs" style="display:none; margin-top:8px; padding:8px; border-radius:8px; background:var(--surface-2);"></div>
       </div>
 
-      <!-- App Install & Share QR (preserved from v2.0.2) -->
+      <!-- App Install & Share QR -->
       <div class="card" id="card-install-share">
         <div class="card-head">
-          <h2 class="card-title">📲 앱 설치 &amp; 친구 공유</h2>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            앱 설치 및 공유
+          </h2>
           <span id="pwa-install-badge" class="text-xs">웹 브라우저</span>
         </div>
 
-        <button id="btn-pwa-install" class="btn btn-primary btn-full" style="display:none; margin-bottom:10px;">
-          ⬇️ 밀리-로그 앱 바로 설치하기
+        <button id="btn-pwa-install" type="button" class="btn btn-primary btn-full" style="display:none; margin-bottom:10px;">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>홈 화면에 앱 설치</span>
         </button>
 
-        <div id="pwa-install-guide" class="text-xs" style="background:rgba(7,13,28,0.75); border:1px solid var(--border); border-radius:10px; padding:10px; line-height:1.6; margin-bottom:12px;">
-          브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 눌러 앱처럼 설치할 수 있습니다.
+        <div id="pwa-install-guide" class="text-xs" style="background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:10px; line-height:1.6; margin-bottom:10px;">
+          브라우저 메뉴에서 <strong>홈 화면에 추가</strong>를 선택하면 앱으로 실행할 수 있습니다.
         </div>
 
-        <div style="text-align:center; padding:12px; border-radius:12px; background:rgba(7,13,28,0.75); border:1px solid var(--border);">
-          <div style="display:inline-block; padding:10px; background:#ffffff; border-radius:12px; margin-bottom:8px;">
-            <img id="share-qr-img" alt="밀리-로그 접속 QR 코드" width="148" height="148" style="display:block; border-radius:4px;" />
+        <div class="sub-card" style="display:flex; align-items:center; gap:12px; margin-bottom:0;">
+          <div style="padding:6px; background:#F3F4F6; border-radius:8px; flex-shrink:0;">
+            <img id="share-qr-img" alt="접속 QR 코드" width="92" height="92" style="display:block; border-radius:3px;" />
           </div>
-          <div class="text-xs" style="margin-bottom:10px;">
-            친구 폰 카메라로 QR을 찍으면 바로 접속할 수 있습니다.
-          </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <button id="btn-copy-url" class="btn btn-sm btn-gold" type="button">🔗 링크 복사</button>
-            <button id="btn-native-share" class="btn btn-sm" type="button">📤 공유하기</button>
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:13px; font-weight:600; margin-bottom:3px;">링크 공유</div>
+            <div class="text-xs" style="margin-bottom:9px;">QR을 스캔하거나 주소를 복사해 공유할 수 있습니다.</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <button id="btn-copy-url" class="btn btn-xs btn-gold" type="button">링크 복사</button>
+              <button id="btn-native-share" class="btn btn-xs" type="button">공유하기</button>
+            </div>
           </div>
         </div>
       </div>
@@ -1203,75 +1170,97 @@
       <!-- Backup & Restore -->
       <div class="card">
         <div class="card-head">
-          <h2 class="card-title">💾 데이터 백업 &amp; 복원</h2>
-          <span class="text-xs">Local-First JSON</span>
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+            데이터 백업 및 초기화
+          </h2>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
-          <button class="btn btn-sm" onclick="ML.exportData()">📤 백업 파일 저장</button>
+          <button id="btn-export-json" type="button" class="btn btn-sm" onclick="ML.exportData()">백업 파일 저장</button>
           <label class="btn btn-sm" style="cursor:pointer;">
-            📥 백업 불러오기
-            <input id="input-import-json" type="file" accept=".json,application/json" style="display:none;" onchange="ML.importData(event)" />
+            백업 불러오기
+            <input id="input-import-json" type="file" accept="application/json" style="display:none;" onchange="ML.importData(event)" />
           </label>
         </div>
-        <button class="btn btn-danger btn-sm btn-full" onclick="ML.resetAllData()">전체 데이터 초기화</button>
+        <button id="btn-reset-all" type="button" class="btn btn-sm btn-danger btn-full" onclick="ML.resetAllData()">전체 데이터 초기화</button>
       </div>
-    </section>
+    </main>
   </div>
 
-  <!-- ================= DRAG-TRIGGERED FLOATING BOTTOM NAV ================= -->
-  <div id="nav-peek-handle" onclick="ML.showFloatingNav(true)" title="드래그하거나 탭해 메뉴 열기">
-    <div class="peek-bar"></div>
-  </div>
-  <nav id="floating-nav" aria-label="하단 내비게이션">
-    <button class="nav-btn active" data-tab="home" onclick="ML.switchTab('home')">
-      <span class="nav-ico">🌌</span>
-      <span>오늘의 정비</span>
+  <!-- Floating Bottom Navigation -->
+  <nav id="floating-nav" class="floating-nav" aria-label="하단 메뉴">
+    <button type="button" class="nav-btn active" data-tab="home" onclick="ML.switchTab('home')">
+      <svg class="icon" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      <span>오늘</span>
     </button>
-    <button class="nav-btn" data-tab="themes" onclick="ML.switchTab('themes')">
-      <span class="nav-ico">⭐</span>
-      <span>테마별 기록</span>
+    <button type="button" class="nav-btn" data-tab="themes" onclick="ML.switchTab('themes')">
+      <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      <span>테마</span>
     </button>
-    <button class="nav-btn" data-tab="calendar" onclick="ML.switchTab('calendar')">
-      <span class="nav-ico">📅</span>
-      <span>별빛 달력</span>
+    <button type="button" class="nav-btn" data-tab="calendar" onclick="ML.switchTab('calendar')">
+      <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <span>기록</span>
     </button>
-    <button class="nav-btn" data-tab="settings" onclick="ML.switchTab('settings')">
-      <span class="nav-ico">⚙️</span>
+    <button type="button" class="nav-btn" data-tab="settings" onclick="ML.switchTab('settings')">
+      <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
       <span>설정</span>
     </button>
   </nav>
 
-  <!-- ================= DIRECT NUMBER INPUT MODAL ================= -->
-  <div id="num-modal" class="modal-backdrop" onclick="if(event.target===this) ML.closeNumModal()">
+  <!-- First-Time Onboarding Bottom Sheet -->
+  <div id="onboarding-backdrop" class="modal-backdrop">
     <div class="modal-box">
-      <h3 id="num-modal-title" class="modal-title">숫자 직접 입력</h3>
+      <div class="sheet-handle"></div>
+      <h3 class="modal-title">복무 일정 시작 설정</h3>
+      <p class="text-xs" style="margin:0 0 14px; line-height:1.55;">
+        입대일과 전역일을 입력하면 복무율에 맞춰 상단 하늘과 D-Day가 바로 계산됩니다. 모든 기록은 내 기기에만 저장됩니다.
+      </p>
       <div class="form-field">
-        <label id="num-modal-desc" class="form-label">원하는 수치를 입력하세요</label>
-        <div class="input-with-unit">
-          <input id="num-modal-input" type="number" inputmode="decimal" step="any" class="input" onkeydown="if(event.key==='Enter') ML.confirmNumModal()" />
-          <span id="num-modal-unit" class="input-unit-suffix"></span>
-        </div>
+        <label class="form-label">입대일</label>
+        <input id="ob-start-date" type="date" class="input" />
+      </div>
+      <div class="form-field">
+        <label class="form-label">전역일</label>
+        <input id="ob-end-date" type="date" class="input" />
       </div>
       <div class="modal-actions">
-        <button class="btn btn-full" onclick="ML.closeNumModal()">취소</button>
-        <button class="btn btn-primary btn-full" onclick="ML.confirmNumModal()">적용</button>
+        <button id="btn-ob-skip" type="button" class="btn btn-full" onclick="ML.completeOnboarding(true)">나중에 설정</button>
+        <button id="btn-ob-confirm" type="button" class="btn btn-primary btn-full" onclick="ML.completeOnboarding(false)">시작하기</button>
       </div>
     </div>
   </div>
 
-  <!-- ================= GENERIC FORM / EDIT MODAL ================= -->
-  <div id="edit-modal" class="modal-backdrop" onclick="if(event.target===this) ML.closeEditModal()">
+  <!-- Numeric Input Bottom Sheet -->
+  <div id="num-modal-backdrop" class="modal-backdrop" onclick="if(event.target===this) ML.closeNumModal()">
     <div class="modal-box">
+      <div class="sheet-handle"></div>
+      <h3 id="num-modal-title" class="modal-title">값 입력</h3>
+      <p id="num-modal-desc" class="text-xs" style="margin:-6px 0 12px; display:none;"></p>
+      <div class="input-with-unit">
+        <input id="num-modal-input" type="number" step="any" class="input" />
+        <span id="num-modal-unit" class="input-unit-suffix"></span>
+      </div>
+      <div class="modal-actions">
+        <button id="btn-num-cancel" type="button" class="btn btn-full" onclick="ML.closeNumModal()">취소</button>
+        <button id="btn-num-confirm" type="button" class="btn btn-primary btn-full" onclick="ML.confirmNumModal()">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Generic Form Bottom Sheet -->
+  <div id="edit-modal-backdrop" class="modal-backdrop" onclick="if(event.target===this) ML.closeEditModal()">
+    <div class="modal-box">
+      <div class="sheet-handle"></div>
       <h3 id="edit-modal-title" class="modal-title">항목 편집</h3>
       <div id="edit-modal-body"></div>
     </div>
   </div>
 
-  <div id="toast"></div>
-
-  <script src="./aiService.js"></script>
   <script src="./skyCanvas.js"></script>
+  <script src="./aiService.js"></script>
   <script src="./app.js"></script>
+
+  <!-- PWA Install & Share QR Script -->
   <script>
     (function () {
       const APP_URL = (location.origin && location.origin.startsWith('http'))
@@ -1286,7 +1275,7 @@
       const btnShare = document.getElementById('btn-native-share');
 
       if (qrImg) {
-        qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=' + encodeURIComponent(APP_URL);
+        qrImg.src = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=4&color=111318&bgcolor=F3F4F6&data=' + encodeURIComponent(APP_URL);
       }
 
       const ua = navigator.userAgent || '';
@@ -1295,22 +1284,22 @@
       const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
 
       if (isStandalone) {
-        if (badgeEl) badgeEl.textContent = '✓ 앱 설치됨';
-        if (guideEl) guideEl.innerHTML = '✅ 이미 <strong>홈 화면 앱</strong>으로 설치되어 실행 중입니다.';
+        if (badgeEl) badgeEl.textContent = '설치됨';
+        if (guideEl) guideEl.innerHTML = '홈 화면 앱으로 실행 중입니다.';
       } else if (isInApp) {
         if (badgeEl) badgeEl.textContent = '인앱 브라우저';
         if (guideEl) {
-          guideEl.innerHTML = '⚠️ 카톡·인스타 내부 브라우저에서는 설치가 제한됩니다.<br>우측 하단 <strong>··· → 다른 브라우저(Chrome / Safari)로 열기</strong> 후 설치하세요.';
+          guideEl.innerHTML = '카톡·인스타 내부 브라우저에서는 설치가 제한됩니다.<br>우측 하단 <strong>··· → 다른 브라우저(Chrome / Safari)로 열기</strong> 후 설치하세요.';
         }
       } else if (isIOS) {
         if (badgeEl) badgeEl.textContent = 'iOS Safari';
         if (guideEl) {
-          guideEl.innerHTML = '🍎 <strong>아이폰 설치 방법</strong><br>1. Safari 하단 <strong>공유 버튼(⎋)</strong> 터치<br>2. 아래로 내려 <strong>[홈 화면에 추가]</strong> 선택';
+          guideEl.innerHTML = '<strong>아이폰 설치 방법</strong><br>1. Safari 하단 <strong>공유 버튼</strong> 터치<br>2. 아래로 내려 <strong>[홈 화면에 추가]</strong> 선택';
         }
       } else {
         if (badgeEl) badgeEl.textContent = 'Android / PC';
         if (guideEl) {
-          guideEl.innerHTML = '🤖 설치 버튼이 보이지 않으면 크롬 우측 상단 <strong>⋮ 메뉴 → 앱 설치(홈 화면에 추가)</strong>를 눌러주세요.';
+          guideEl.innerHTML = '설치 버튼이 보이지 않으면 브라우저 우측 상단 <strong>메뉴 → 홈 화면에 추가</strong>를 선택하세요.';
         }
       }
 
@@ -1321,7 +1310,7 @@
         if (!isStandalone && btnInstall) {
           btnInstall.style.display = 'inline-flex';
           if (guideEl) {
-            guideEl.innerHTML = '✨ 위 버튼을 누르면 스토어처럼 <strong>원클릭으로 바로 설치</strong>됩니다.';
+            guideEl.innerHTML = '위 버튼을 누르면 홈 화면에 바로 설치할 수 있습니다.';
           }
         }
       });
@@ -1333,8 +1322,8 @@
           const { outcome } = await deferredPrompt.userChoice;
           if (outcome === 'accepted') {
             btnInstall.style.display = 'none';
-            if (badgeEl) badgeEl.textContent = '✓ 설치 완료';
-            if (guideEl) guideEl.innerHTML = '🎉 설치가 시작되었습니다! 잠시 후 홈 화면에서 <strong>밀리-로그</strong>를 확인하세요.';
+            if (badgeEl) badgeEl.textContent = '설치 완료';
+            if (guideEl) guideEl.innerHTML = '설치가 시작되었습니다. 잠시 후 홈 화면에서 밀리-로그를 확인하세요.';
           }
           deferredPrompt = null;
         });
@@ -1342,17 +1331,17 @@
 
       window.addEventListener('appinstalled', () => {
         if (btnInstall) btnInstall.style.display = 'none';
-        if (badgeEl) badgeEl.textContent = '✓ 앱 설치됨';
+        if (badgeEl) badgeEl.textContent = '설치됨';
       });
 
       if (btnCopy) {
         btnCopy.addEventListener('click', async () => {
           try {
             await navigator.clipboard.writeText(APP_URL);
-            btnCopy.textContent = '✓ 복사 완료!';
-            setTimeout(() => { btnCopy.textContent = '🔗 링크 복사'; }, 1800);
+            btnCopy.textContent = '복사됨';
+            setTimeout(() => { btnCopy.textContent = '링크 복사'; }, 1800);
           } catch (err) {
-            prompt('아래 주소를 복사해 친구에게 보내세요:', APP_URL);
+            prompt('아래 주소를 복사해 공유하세요:', APP_URL);
           }
         });
       }
@@ -1363,7 +1352,7 @@
             try {
               await navigator.share({
                 title: '밀리-로그 (Milli-Log)',
-                text: '별빛 행군에서 여명의 아침까지 — 개인정비 시간관리 & 성장 비서',
+                text: '개인정비 시간관리 및 성장 기록',
                 url: APP_URL
               });
             } catch (e) {}
