@@ -199,6 +199,7 @@
           }
         ]
       },
+      schedules: [],
       logs: {},
       weeklyReport: ''
     };
@@ -341,6 +342,14 @@
       discharge: {
         goals: Array.isArray(raw.discharge?.goals) ? raw.discharge.goals : def.discharge.goals
       },
+      schedules: Array.isArray(raw.schedules)
+        ? raw.schedules.map(sc => ({
+            id: sc.id || uid('sc'),
+            title: sc.title || '',
+            date: sc.date || getTodayStr(),
+            type: sc.type || '개인'
+          }))
+        : [],
       logs: raw.logs && typeof raw.logs === 'object' ? raw.logs : {},
       weeklyReport: raw.weeklyReport || ''
     };
@@ -656,6 +665,18 @@
     const nightBtn = document.getElementById('btn-night-peek');
     if (nightBtn) nightBtn.classList.toggle('active', forceNight);
 
+    const avgGoalPct = Math.round(
+      ((prog.fitness || 0) + (prog.reading || 0) + (prog.learning || 0) + (prog.finance || 0) + (prog.discharge || 0)) / 5
+    );
+    const dualSvcPct = document.getElementById('dual-service-pct');
+    const dualSvcBar = document.getElementById('dual-service-bar');
+    const dualGoalPct = document.getElementById('dual-goal-pct');
+    const dualGoalBar = document.getElementById('dual-goal-bar');
+    if (dualSvcPct) dualSvcPct.textContent = `${svc.effectivePct.toFixed(1)}%`;
+    if (dualSvcBar) dualSvcBar.style.width = `${Math.max(0, Math.min(100, svc.effectivePct))}%`;
+    if (dualGoalPct) dualGoalPct.textContent = `${avgGoalPct}%`;
+    if (dualGoalBar) dualGoalBar.style.width = `${Math.max(0, Math.min(100, avgGoalPct))}%`;
+
     const stripEl = document.getElementById('constellation-strip');
     if (stripEl) {
       stripEl.innerHTML = Object.keys(THEME_META).map(key => {
@@ -737,9 +758,53 @@
   // =========================================================================
   // HOME TAB & AI FEEDBACK RE-PLANNING
   // =========================================================================
+  function getScheduleDiffDays(dateStr) {
+    const now = new Date();
+    const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const target = new Date(dateStr + 'T00:00:00');
+    return Math.ceil((target - todayZero) / 86400000);
+  }
+
   function renderHome() {
     rolloverDayIfNeeded();
-    document.getElementById('home-hours-display').textContent = Number(state.today.hours).toFixed(1);
+    const curHours = Number(state.today.hours);
+    document.getElementById('home-hours-display').textContent = curHours.toFixed(1);
+
+    const dayTypeEl = document.getElementById('home-day-type');
+    if (dayTypeEl) {
+      dayTypeEl.textContent = isWeekendDate(state.today.date) ? '주말 · 13:00~' : '주중 · 18:00~';
+    }
+
+    const sliderEl = document.getElementById('home-hours-slider');
+    if (sliderEl) {
+      sliderEl.max = String(Math.max(8, Math.ceil(curHours)));
+      sliderEl.value = String(curHours);
+    }
+
+    const upEl = document.getElementById('home-upcoming-sched');
+    if (upEl) {
+      const upcoming = (state.schedules || [])
+        .map(sc => ({ ...sc, diff: getScheduleDiffDays(sc.date) }))
+        .filter(sc => sc.diff >= 0)
+        .sort((a, b) => a.diff - b.diff);
+      if (upcoming.length > 0) {
+        const next = upcoming[0];
+        const dLabel = next.diff === 0 ? 'D-Day' : `D-${next.diff}`;
+        upEl.style.display = 'flex';
+        upEl.innerHTML = `
+          <div class="row-gap" style="min-width:0;">
+            <span class="theme-tag">${escHtml(next.type)}</span>
+            <strong style="font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(next.title)}</strong>
+          </div>
+          <div class="row-gap" style="flex-shrink:0;">
+            <span class="text-xs num">${escHtml(next.date.slice(5).replace('-', '.'))}</span>
+            <strong class="num" style="font-size:13px; color:var(--accent);">${dLabel}</strong>
+          </div>
+        `;
+      } else {
+        upEl.style.display = 'none';
+      }
+    }
 
     document.querySelectorAll('#home-cond-pills .pill').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.cond === state.today.condition);
@@ -818,6 +883,25 @@
         renderHome();
       }
     });
+  }
+
+  function onTodayHoursSlider(val) {
+    state.today.hours = Math.round(Number(val) * 10) / 10;
+    const disp = document.getElementById('home-hours-display');
+    if (disp) disp.textContent = state.today.hours.toFixed(1);
+    saveState();
+  }
+
+  function jumpToSchedules() {
+    switchTab('calendar');
+    setTimeout(() => {
+      const card = document.getElementById('card-schedules');
+      if (card) {
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        card.classList.add('highlight-pulse');
+        setTimeout(() => card.classList.remove('highlight-pulse'), 1400);
+      }
+    }, 60);
   }
 
   function setCondition(cond) {
@@ -2204,7 +2288,14 @@
         </div>
         <div class="form-field">
           <label class="form-label">단위</label>
-          <input id="ln-unit" class="input" value="강" placeholder="강, 회, 장" />
+          <input id="ln-unit" class="input" value="강" placeholder="강, day, 챕터, page" />
+        </div>
+      </div>
+      <div class="form-field" style="margin-top:-4px;">
+        <div id="ln-unit-presets" class="pill-row">
+          ${['강', 'day', '챕터', 'page', '회'].map(u =>
+            `<button type="button" class="pill ${u === '강' ? 'active' : ''}" data-unit="${u}" onclick="ML.setLearningUnit('${u}')">${u}</button>`
+          ).join('')}
         </div>
       </div>
       <div class="modal-actions">
@@ -2212,6 +2303,14 @@
         <button type="button" class="btn btn-primary btn-full" onclick="ML.submitLearning()">추가</button>
       </div>
     `);
+  }
+
+  function setLearningUnit(unit) {
+    const input = document.getElementById('ln-unit');
+    if (input) input.value = unit;
+    document.querySelectorAll('#ln-unit-presets .pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.unit === unit);
+    });
   }
 
   function submitLearning() {
@@ -2529,17 +2628,27 @@
       html += '<div class="cal-cell empty"></div>';
     }
 
+    const schedByDate = {};
+    for (const sc of (state.schedules || [])) {
+      if (!schedByDate[sc.date]) schedByDate[sc.date] = [];
+      schedByDate[sc.date].push(sc);
+    }
+
     for (let day = 1; day <= lastDate; day++) {
       const ds = `${calYear}-${pad2(calMonth + 1)}-${pad2(day)}`;
       const log = state.logs[ds];
       const hasActivity = log && ((log.completedBlocks || []).length > 0 || (log.reflection && log.reflection.trim()));
+      const hasSched = Boolean(schedByDate[ds] && schedByDate[ds].length > 0);
       const isToday = ds === todayStr;
       const isSel = ds === selectedDateStr;
 
       html += `
         <div class="cal-cell ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''}" onclick="ML.selectCalDate('${ds}')">
           <span>${day}</span>
-          ${hasActivity ? '<span class="cal-dot"></span>' : '<span style="height:4px;"></span>'}
+          <div class="cal-dots">
+            ${hasActivity ? '<span class="cal-dot"></span>' : ''}
+            ${hasSched ? '<span class="cal-dot sched"></span>' : ''}
+          </div>
         </div>
       `;
     }
@@ -2547,21 +2656,30 @@
 
     const detailEl = document.getElementById('cal-day-detail');
     const log = state.logs[selectedDateStr];
-    if (!log || (!(log.completedBlocks || []).length && !log.reflection)) {
+    const dayScheds = schedByDate[selectedDateStr] || [];
+    const hasLog = log && ((log.completedBlocks || []).length > 0 || (log.reflection && log.reflection.trim()));
+
+    if (!hasLog && !dayScheds.length) {
       detailEl.innerHTML = `<div class="text-xs"><strong class="num">${selectedDateStr}</strong> · 기록된 내역이 없습니다.</div>`;
     } else {
-      const blocksHtml = (log.completedBlocks || []).map(b =>
+      const schedHtml = dayScheds.map(sc =>
+        `<div class="row-gap" style="margin-top:4px;"><span class="theme-tag" style="color:var(--emerald);">${escHtml(sc.type)}</span><span style="font-size:12px;">${escHtml(sc.title)}</span></div>`
+      ).join('');
+      const blocksHtml = (log?.completedBlocks || []).map(b =>
         `<div class="text-xs" style="margin-top:4px;">• [${THEME_META[b.theme]?.label || '개인'}] ${escHtml(b.title)} (${b.minutes}분)</div>`
       ).join('');
       detailEl.innerHTML = `
         <div class="row-between" style="margin-bottom:4px;">
           <strong class="num" style="font-size:13px;">${selectedDateStr}</strong>
-          <span class="text-xs num">완료 ${(log.completedBlocks || []).length}건 · ${log.totalMinutes || 0}분</span>
+          <span class="text-xs num">완료 ${(log?.completedBlocks || []).length}건 · ${log?.totalMinutes || 0}분</span>
         </div>
-        ${log.reflection ? `<div style="font-size:13px; margin:6px 0; color:var(--text-main);">“${escHtml(log.reflection)}”</div>` : ''}
+        ${schedHtml}
+        ${log?.reflection ? `<div style="font-size:13px; margin:6px 0; color:var(--text-main);">“${escHtml(log.reflection)}”</div>` : ''}
         ${blocksHtml}
       `;
     }
+
+    renderSchedules();
 
     const stats = getWeeklyStats();
     document.getElementById('weekly-summary-box').textContent =
@@ -2580,6 +2698,74 @@
 
   function selectCalDate(ds) {
     selectedDateStr = ds;
+    renderCalendar();
+  }
+
+  function renderSchedules() {
+    const listEl = document.getElementById('sched-list');
+    if (!listEl) return;
+    const dateInput = document.getElementById('sched-date');
+    if (dateInput && !dateInput.value) dateInput.value = getTodayStr();
+
+    const items = (state.schedules || []).map(sc => ({
+      ...sc,
+      diff: getScheduleDiffDays(sc.date)
+    }));
+
+    if (!items.length) {
+      listEl.innerHTML = '<div class="empty-msg">등록된 개인 일정이 없습니다. 휴가나 시험일을 등록해 보세요.</div>';
+      return;
+    }
+
+    const upcoming = items.filter(i => i.diff >= 0).sort((a, b) => a.diff - b.diff);
+    const past = items.filter(i => i.diff < 0).sort((a, b) => b.diff - a.diff);
+    const ordered = [...upcoming, ...past];
+
+    listEl.innerHTML = ordered.map(sc => {
+      const isPast = sc.diff < 0;
+      const dLabel = sc.diff === 0 ? 'D-Day' : (sc.diff > 0 ? `D-${sc.diff}` : `D+${Math.abs(sc.diff)}`);
+      return `
+        <div class="stat-row" style="padding:8px 10px; margin-bottom:6px; ${isPast ? 'opacity:0.55;' : ''}">
+          <div style="min-width:0; flex:1;">
+            <div class="row-gap" style="margin-bottom:2px;">
+              <span class="theme-tag" style="${isPast ? 'color:var(--text-muted);' : 'color:var(--emerald);'}">${escHtml(sc.type)}</span>
+              <strong style="font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(sc.title)}</strong>
+            </div>
+            <div class="text-xs num">${escHtml(sc.date)}</div>
+          </div>
+          <div class="row-gap" style="flex-shrink:0;">
+            <strong class="num" style="font-size:13px; color:${isPast ? 'var(--text-muted)' : 'var(--accent)'};">${dLabel}</strong>
+            <button type="button" class="btn btn-xs btn-ghost" onclick="ML.deleteSchedule('${escHtml(sc.id)}')">${ICONS.trash}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addSchedule() {
+    const titleEl = document.getElementById('sched-title');
+    const typeEl = document.getElementById('sched-type');
+    const dateEl = document.getElementById('sched-date');
+    const title = (titleEl?.value || '').trim();
+    const type = typeEl?.value || '개인';
+    const date = dateEl?.value || '';
+
+    if (!title) { showToast('일정 제목을 입력해 주세요.'); return; }
+    if (!date) { showToast('날짜를 선택해 주세요.'); return; }
+    if (!assertSafeText(title, '개인 일정')) return;
+
+    if (!Array.isArray(state.schedules)) state.schedules = [];
+    state.schedules.push({ id: uid('sc'), title, type, date });
+    saveState();
+
+    if (titleEl) titleEl.value = '';
+    renderCalendar();
+    showToast('개인 일정이 추가되었습니다.');
+  }
+
+  function deleteSchedule(id) {
+    state.schedules = (state.schedules || []).filter(sc => !sameId(sc.id, id));
+    saveState();
     renderCalendar();
   }
 
@@ -2948,6 +3134,8 @@
     completeOnboarding,
     dismissFirstGuide,
     editTodayHours,
+    onTodayHoursSlider,
+    jumpToSchedules,
     setCondition,
     toggleActiveTheme,
     generateRoutine,
@@ -2989,6 +3177,7 @@
     submitBookReview,
     deleteBook,
     openLearningModal,
+    setLearningUnit,
     submitLearning,
     stepLearning,
     editLearningCurrent,
@@ -3012,6 +3201,8 @@
     deleteMilestone,
     changeCalMonth,
     selectCalDate,
+    addSchedule,
+    deleteSchedule,
     generateWeeklyReport,
     updateServiceDates,
     editDefaultHours,

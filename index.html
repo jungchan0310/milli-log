@@ -166,6 +166,70 @@
       background: rgba(229, 193, 112, 0.14);
     }
 
+    /* Dual Progress Metrics (Service vs 5-Theme Achievement) */
+    .dual-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      padding: 10px 14px 2px;
+    }
+
+    .dual-metric-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+
+    .dual-metric-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-sub);
+      margin-bottom: 5px;
+    }
+
+    .dual-metric-head strong {
+      font-size: 12px;
+      color: var(--text-main);
+    }
+
+    .bar-fill.service {
+      background: #7DA6D8;
+    }
+
+    /* Upcoming D-Day Chip (Home Tab) */
+    .upcoming-dday-chip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .upcoming-dday-chip:active {
+      transform: scale(0.98);
+    }
+
+    .cal-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      height: 5px;
+    }
+
+    .cal-dot.sched {
+      background: var(--emerald);
+    }
+
     /* Constellation Strip */
     .constellation-strip {
       display: grid;
@@ -1202,18 +1266,45 @@
       </div>
     </header>
 
+    <!-- Dual Progress Metrics (Service vs 5-Theme Achievement) -->
+    <div class="dual-metrics">
+      <div class="dual-metric-box">
+        <div class="dual-metric-head">
+          <span>복무 진행률</span>
+          <strong id="dual-service-pct" class="num">0.0%</strong>
+        </div>
+        <div class="bar-track"><div id="dual-service-bar" class="bar-fill service" style="width:0%;"></div></div>
+      </div>
+      <div class="dual-metric-box">
+        <div class="dual-metric-head">
+          <span>5대 목표 달성률</span>
+          <strong id="dual-goal-pct" class="num" style="color:var(--accent);">0%</strong>
+        </div>
+        <div class="bar-track"><div id="dual-goal-bar" class="bar-fill" style="width:0%;"></div></div>
+      </div>
+    </div>
+
     <!-- 5 Theme Quick Progress Strip -->
     <div id="constellation-strip" class="constellation-strip"></div>
 
     <!-- TAB 1: HOME -->
     <main id="tab-home" class="tab-view active">
+      <div id="home-upcoming-sched" class="upcoming-dday-chip" style="display:none;" onclick="ML.jumpToSchedules()"></div>
+
       <div class="card">
-        <div class="card-head">
+        <div class="card-head" style="margin-bottom:8px;">
           <h2 class="card-title">
             <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             오늘 개인정비
           </h2>
-          <span class="text-xs">가용 <span id="home-hours-display" class="num-editable" onclick="ML.editTodayHours()">2.5</span>시간</span>
+          <div class="row-gap">
+            <span id="home-day-type" class="text-xs" style="color:var(--text-muted);"></span>
+            <span class="text-xs"><span id="home-hours-display" class="num-editable" onclick="ML.editTodayHours()">2.5</span>시간</span>
+          </div>
+        </div>
+
+        <div style="margin-bottom:10px;">
+          <input id="home-hours-slider" type="range" min="0.5" max="8" step="0.5" value="2.5" style="width:100%; accent-color:var(--accent);" oninput="ML.onTodayHoursSlider(this.value)" />
         </div>
 
         <div class="row-between" style="margin-bottom:10px;">
@@ -1293,6 +1384,30 @@
         </div>
         <div id="cal-grid" class="cal-grid"></div>
         <div id="cal-day-detail" class="sub-card"></div>
+      </div>
+
+      <div id="card-schedules" class="card">
+        <div class="card-head">
+          <h2 class="card-title">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+            개인 일정 D-Day
+          </h2>
+          <span class="text-xs">휴가 · 외출 · 시험</span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 104px; gap:6px; margin-bottom:6px;">
+          <input id="sched-title" class="input" placeholder="예: 정기휴가, 토익 시험" />
+          <select id="sched-type" class="select">
+            <option value="휴가">휴가</option>
+            <option value="시험">시험</option>
+            <option value="외출">외출/외박</option>
+            <option value="개인">개인</option>
+          </select>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr auto; gap:6px; margin-bottom:10px;">
+          <input id="sched-date" type="date" class="input" />
+          <button type="button" class="btn btn-gold" onclick="ML.addSchedule()">추가</button>
+        </div>
+        <div id="sched-list"></div>
       </div>
 
       <div class="card">
