@@ -1,7 +1,8 @@
 /* ============================================================================
- * Milli-Log v2.3 — app.js
- * Commercial-Grade State Management, Concept Intro, AI Routine Feedback &
- * Preference Learning, Book Rating & Review, 5 Themes & Auto-Savings Engine.
+ * Milli-Log v2.3.1 — app.js
+ * Commercial-Grade State Management, Concept Intro, Theme-Guided Onboarding,
+ * Fitness Growth Graph & Custom Goals, Reading Target & Completed Collapse,
+ * Long-Press Drag-to-Reorder Discharge Goals, AI Feedback & Auto-Savings.
  * ============================================================================ */
 (function (global) {
   'use strict';
@@ -25,6 +26,14 @@
     discharge: { label: '전역 준비', short: '전역준비' }
   };
 
+  const THEME_HINTS = {
+    fitness:   '군 체력등급(팔굽·윗몸·3km), 3대 중량 및 자유 체력 목표·성장 추이 관리',
+    reading:   '병렬 독서 진도, 목표 권수 및 완독 도서 별점·한 줄 서평 기록',
+    learning:  '자격증·강의 진도 및 시험일 D-Day 관리',
+    finance:   '군적금·월 기본 자동저축 정산 및 목표 금액 추적',
+    discharge: '전역 후 진로·취업·휴가 계획 마일스톤 체크 및 드래그 순서 관리'
+  };
+
   const ICONS = {
     fitness:   '<svg class="icon" viewBox="0 0 24 24"><path d="m6.5 6.5 11 11"/><path d="m21 21-1-1"/><path d="m3 3 1 1"/><path d="m18 22 4-4"/><path d="m2 6 4-4"/><path d="m3 10 7-7"/><path d="m14 21 7-7"/></svg>',
     reading:   '<svg class="icon" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
@@ -33,7 +42,8 @@
     discharge: '<svg class="icon" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>',
     check:     '<svg class="icon" style="width:13px;height:13px;stroke-width:2.5;" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>',
     trash:     '<svg class="icon" style="width:13px;height:13px;" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
-    refresh:   '<svg class="icon" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>'
+    refresh:   '<svg class="icon" style="width:12px;height:12px;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    grip:      '<svg class="icon" style="width:14px;height:14px;" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.2" fill="currentColor" stroke="none"/></svg>'
   };
 
   let state = null;
@@ -45,6 +55,13 @@
   let selectedDateStr = '';
   let numModalCallback = null;
   let introTimer = null;
+
+  // Ephemeral UI state
+  let obSelectedThemes = ['fitness', 'reading', 'learning', 'finance', 'discharge'];
+  let obHintKey = 'fitness';
+  let fitGraphMetric = 'pushups';
+  let showCompletedBooks = false;
+  let showFitHistoryList = false;
 
   function pad2(n) {
     return String(n).padStart(2, '0');
@@ -110,8 +127,9 @@
     const ym = getCurrentYM();
 
     return {
-      version: '2.3',
+      version: '2.3.1',
       onboarded: false,
+      firstRoutineGuideDone: false,
       settings: {
         startDate: toISO(start),
         endDate: toISO(end),
@@ -137,9 +155,11 @@
         squat: 100,
         deadlift: 115,
         targetBig3: 350,
+        customGoals: [],
         history: []
       },
       reading: {
+        targetBooks: 12,
         books: []
       },
       learning: {
@@ -229,9 +249,36 @@
         }))
       : [];
 
+    const migratedCustomGoals = Array.isArray(raw.fitness?.customGoals)
+      ? raw.fitness.customGoals.map(g => ({
+          id: g.id || uid('fg'),
+          title: g.title || '',
+          current: Number(g.current || 0),
+          target: Math.max(0.1, Number(g.target || 10)),
+          unit: g.unit || '회',
+          direction: g.direction === 'down' ? 'down' : 'up'
+        }))
+      : [];
+
+    const migratedFitHistory = Array.isArray(raw.fitness?.history)
+      ? raw.fitness.history.map(h => ({
+          id: h.id || uid('fh'),
+          date: h.date || getTodayStr(),
+          pushups: Number(h.pushups || 0),
+          situps: Number(h.situps || 0),
+          runSec: Number(h.runSec || 810),
+          big3: Number(h.big3 || 0)
+        }))
+      : [];
+
+    const isAlreadyOnboarded = raw.onboarded !== undefined ? Boolean(raw.onboarded) : true;
+
     state = {
-      version: '2.3',
-      onboarded: raw.onboarded !== undefined ? Boolean(raw.onboarded) : true,
+      version: '2.3.1',
+      onboarded: isAlreadyOnboarded,
+      firstRoutineGuideDone: raw.firstRoutineGuideDone !== undefined
+        ? Boolean(raw.firstRoutineGuideDone)
+        : (isAlreadyOnboarded && Array.isArray(raw.today?.blocks) && raw.today.blocks.length > 0),
       settings: {
         startDate: raw.settings?.startDate || def.settings.startDate,
         endDate: raw.settings?.endDate || def.settings.endDate,
@@ -251,7 +298,7 @@
         blocks: Array.isArray(raw.today?.blocks) ? raw.today.blocks : []
       },
       fitness: {
-        mode: raw.fitness?.mode || 'grade',
+        mode: ['grade', 'big3', 'custom'].includes(raw.fitness?.mode) ? raw.fitness.mode : 'grade',
         pushups: Number(raw.fitness?.pushups ?? 58),
         situps: Number(raw.fitness?.situps ?? 66),
         runSec: Number(raw.fitness?.runSec ?? 810),
@@ -259,9 +306,11 @@
         squat: Number(raw.fitness?.squat ?? 100),
         deadlift: Number(raw.fitness?.deadlift ?? 115),
         targetBig3: Math.max(1, Number(raw.fitness?.targetBig3 ?? 350)),
-        history: Array.isArray(raw.fitness?.history) ? raw.fitness.history : []
+        customGoals: migratedCustomGoals,
+        history: migratedFitHistory
       },
       reading: {
+        targetBooks: Math.max(1, Number(raw.reading?.targetBooks ?? 12)),
         books: migratedBooks
       },
       learning: {
@@ -510,27 +559,48 @@
     return `${Math.floor(s / 60)}:${pad2(s % 60)}`;
   }
 
+  function calcCustomGoalPct(g) {
+    const cur = Number(g.current || 0);
+    const tgt = Math.max(0.1, Number(g.target || 1));
+    if (g.direction === 'down') {
+      if (cur <= 0) return 0;
+      if (cur <= tgt) return 100;
+      return Math.max(0, Math.min(100, Math.round((tgt / cur) * 100)));
+    }
+    return Math.max(0, Math.min(100, Math.round((cur / tgt) * 100)));
+  }
+
   function getThemeProgress() {
     let fitnessPct = 0;
     if (state.fitness.mode === 'big3') {
       const total = state.fitness.bench + state.fitness.squat + state.fitness.deadlift;
       fitnessPct = Math.min(100, Math.round((total / Math.max(1, state.fitness.targetBig3)) * 100));
+    } else if (state.fitness.mode === 'custom') {
+      const cGoals = state.fitness.customGoals || [];
+      if (cGoals.length > 0) {
+        const sum = cGoals.reduce((acc, g) => acc + calcCustomGoalPct(g), 0);
+        fitnessPct = Math.round(sum / cGoals.length);
+      }
     } else {
       const { pGrade, sGrade, rGrade } = getFitnessGrades();
       const scoreMap = { '특급': 100, '1급': 85, '2급': 70, '3급': 55, '불합격': 25 };
       fitnessPct = Math.round((scoreMap[pGrade] + scoreMap[sGrade] + scoreMap[rGrade]) / 3);
     }
 
+    // Reading: Target Books based (completed books + reading progress fraction)
     const books = state.reading.books || [];
-    let readingPct = 0;
-    if (books.length > 0) {
-      const sum = books.reduce((acc, b) => {
-        if (b.completed) return acc + 100;
+    const targetBooks = Math.max(1, Number(state.reading.targetBooks || 12));
+    let completedCount = 0;
+    let inProgressFrac = 0;
+    for (const b of books) {
+      if (b.completed) {
+        completedCount += 1;
+      } else {
         const tot = Math.max(1, Number(b.totalPages) || 1);
-        return acc + Math.min(100, Math.round((Number(b.currentPage || 0) / tot) * 100));
-      }, 0);
-      readingPct = Math.round(sum / books.length);
+        inProgressFrac += Math.min(1, Number(b.currentPage || 0) / tot);
+      }
     }
+    const readingPct = Math.min(100, Math.round(((completedCount + inProgressFrac) / targetBooks) * 100));
 
     const items = state.learning.items || [];
     let learningPct = 0;
@@ -680,6 +750,12 @@
       return `<button type="button" class="pill ${active ? 'active' : ''}" onclick="ML.toggleActiveTheme('${key}')">${THEME_META[key].label}</button>`;
     }).join('');
 
+    const guideEl = document.getElementById('home-first-guide');
+    if (guideEl) {
+      const showGuide = state.onboarded && !state.firstRoutineGuideDone && (state.today.blocks || []).length === 0;
+      guideEl.style.display = showGuide ? 'flex' : 'none';
+    }
+
     const noteEl = document.getElementById('ai-coach-note');
     if (state.today.coachNote) {
       noteEl.style.display = 'block';
@@ -721,6 +797,13 @@
     syncSkyAndHeader(false);
   }
 
+  function dismissFirstGuide() {
+    state.firstRoutineGuideDone = true;
+    saveState();
+    const guideEl = document.getElementById('home-first-guide');
+    if (guideEl) guideEl.style.display = 'none';
+  }
+
   function editTodayHours() {
     openNumModal({
       title: '오늘 개인정비 시간',
@@ -759,6 +842,11 @@
   }
 
   async function generateRoutine(feedbackNote = '') {
+    if (!state.firstRoutineGuideDone) {
+      state.firstRoutineGuideDone = true;
+      saveState();
+    }
+
     const btn = document.getElementById('btn-ai-routine');
     const fbBtn = document.getElementById('btn-ai-feedback');
     if (btn) btn.disabled = true;
@@ -978,84 +1066,223 @@
       renderDischargeCard(prog.discharge)
     ].join('');
 
+    bindDischargeDrag();
     syncSkyAndHeader(false);
+  }
+
+  function renderFitnessGraph() {
+    const f = state.fitness;
+    const hist = [...(f.history || [])].sort((a, b) => a.date.localeCompare(b.date));
+    const isBig3 = f.mode === 'big3';
+
+    const metricTabs = !isBig3 ? `
+      <div class="pill-row" style="margin-bottom:8px;">
+        <button type="button" class="pill ${fitGraphMetric === 'pushups' ? 'active' : ''}" onclick="ML.setFitGraphMetric('pushups')">팔굽</button>
+        <button type="button" class="pill ${fitGraphMetric === 'situps' ? 'active' : ''}" onclick="ML.setFitGraphMetric('situps')">윗몸</button>
+        <button type="button" class="pill ${fitGraphMetric === 'runSec' ? 'active' : ''}" onclick="ML.setFitGraphMetric('runSec')">3km</button>
+      </div>
+    ` : '';
+
+    if (!hist.length) {
+      return `
+        <div class="mt-12" style="padding-top:10px; border-top:1px solid var(--border);">
+          <div class="row-between" style="margin-bottom:6px;">
+            <span style="font-weight:700; font-size:13px;">성장 추이 그래프</span>
+            <button type="button" class="btn btn-xs" onclick="ML.openFitnessHistoryModal()">+ 날짜별 추가</button>
+          </div>
+          <div class="empty-msg">상단 [기록 저장]을 누르면 측정 추이가 그래프로 쌓입니다.</div>
+        </div>
+      `;
+    }
+
+    const vals = hist.map(h => {
+      if (isBig3) return Number(h.big3 || 0);
+      if (fitGraphMetric === 'runSec') return Number(h.runSec || 810);
+      return Number(h[fitGraphMetric] || 0);
+    });
+
+    const maxV = Math.max(1, ...vals);
+    const minV = Math.min(...vals);
+
+    const barsHtml = hist.map((h, i) => {
+      const v = vals[i];
+      let ratio = 0.5;
+      if (!isBig3 && fitGraphMetric === 'runSec') {
+        // Faster run (lower seconds) -> taller bar
+        const span = Math.max(60, maxV - minV);
+        ratio = maxV === minV ? 0.65 : 0.28 + 0.72 * ((maxV - v) / span);
+      } else {
+        ratio = maxV > 0 ? Math.max(0.18, v / maxV) : 0.2;
+      }
+      const hPx = Math.max(10, Math.round(ratio * 58));
+      const valLabel = isBig3
+        ? `${v}kg`
+        : fitGraphMetric === 'runSec'
+          ? formatSecToMinSec(v)
+          : `${v}`;
+      const dateLabel = h.date.length >= 10 ? `${h.date.slice(5, 7)}.${h.date.slice(8, 10)}` : h.date;
+      return `
+        <div class="fit-bar-col">
+          <span class="num" style="font-size:10px; color:var(--accent); font-weight:700;">${valLabel}</span>
+          <div class="fit-bar-pillar" style="height:${hPx}px;"></div>
+          <span class="num" style="font-size:10px; color:var(--text-muted);">${dateLabel}</span>
+        </div>
+      `;
+    }).join('');
+
+    const histDesc = [...hist].reverse();
+    const listHtml = showFitHistoryList ? `
+      <div style="margin-top:8px; max-height:170px; overflow-y:auto;">
+        ${histDesc.map(h => `
+          <div class="stat-row" style="padding:6px 9px; margin-bottom:5px;">
+            <div class="text-xs num">
+              <strong style="color:var(--text-main);">${escHtml(h.date)}</strong>
+              · 팔굽 ${h.pushups} / 윗몸 ${h.situps} / 3km ${formatSecToMinSec(h.runSec)} · 3대 ${h.big3}kg
+            </div>
+            <button type="button" class="btn btn-xs btn-ghost" onclick="ML.deleteFitnessHistory('${escHtml(h.id)}')">${ICONS.trash}</button>
+          </div>
+        `).join('')}
+      </div>
+    ` : '';
+
+    return `
+      <div class="mt-12" style="padding-top:10px; border-top:1px solid var(--border);">
+        <div class="row-between" style="margin-bottom:8px;">
+          <span style="font-weight:700; font-size:13px;">성장 추이 <span class="text-xs num">(${hist.length}회)</span></span>
+          <div class="row-gap">
+            <button type="button" class="btn btn-xs" onclick="ML.openFitnessHistoryModal()">+ 추가</button>
+            <button type="button" class="btn btn-xs" onclick="ML.toggleFitHistoryList()">${showFitHistoryList ? '목록 닫기' : '내역 관리'}</button>
+          </div>
+        </div>
+        ${metricTabs}
+        <div class="graph-scroll-wrap">
+          <div class="fit-bar-strip">${barsHtml}</div>
+        </div>
+        ${listHtml}
+      </div>
+    `;
   }
 
   function renderFitnessCard(pct) {
     const f = state.fitness;
     const { pGrade, sGrade, rGrade } = getFitnessGrades();
     const big3Total = f.bench + f.squat + f.deadlift;
+    const cGoals = f.customGoals || [];
+
+    let bodyHtml = '';
+    if (f.mode === 'grade') {
+      bodyHtml = `
+        <div class="stat-row">
+          <div>
+            <div style="font-weight:600; font-size:13px;">팔굽혀펴기 <span class="grade-badge grade-${pGrade}">${pGrade}</span></div>
+            <div class="text-xs">특급 72회 이상</div>
+          </div>
+          <div class="stepper">
+            <button type="button" class="step-btn" onclick="ML.stepFitness('pushups', -1)">-</button>
+            <span class="num-editable" onclick="ML.editFitnessNum('pushups')">${f.pushups}회</span>
+            <button type="button" class="step-btn" onclick="ML.stepFitness('pushups', 1)">+</button>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div>
+            <div style="font-weight:600; font-size:13px;">윗몸일으키기 <span class="grade-badge grade-${sGrade}">${sGrade}</span></div>
+            <div class="text-xs">특급 86회 이상</div>
+          </div>
+          <div class="stepper">
+            <button type="button" class="step-btn" onclick="ML.stepFitness('situps', -1)">-</button>
+            <span class="num-editable" onclick="ML.editFitnessNum('situps')">${f.situps}회</span>
+            <button type="button" class="step-btn" onclick="ML.stepFitness('situps', 1)">+</button>
+          </div>
+        </div>
+
+        <div class="stat-row" style="margin-bottom:0;">
+          <div>
+            <div style="font-weight:600; font-size:13px;">3km 달리기 <span class="grade-badge grade-${rGrade}">${rGrade}</span></div>
+            <div class="text-xs">특급 12:30 이내</div>
+          </div>
+          <div class="stepper">
+            <button type="button" class="step-btn" onclick="ML.stepFitness('runSec', -5)">-</button>
+            <span class="num-editable" onclick="ML.editFitnessRun()">${formatSecToMinSec(f.runSec)}</span>
+            <button type="button" class="step-btn" onclick="ML.stepFitness('runSec', 5)">+</button>
+          </div>
+        </div>
+        ${renderFitnessGraph()}
+      `;
+    } else if (f.mode === 'big3') {
+      bodyHtml = `
+        <div class="row-between" style="margin-bottom:8px;">
+          <span class="text-xs">현재 합계 <strong class="num" style="color:var(--accent);">${big3Total}kg</strong></span>
+          <span class="text-xs">목표 <span class="num-editable subtle" onclick="ML.editFitnessNum('targetBig3')">${f.targetBig3}kg</span></span>
+        </div>
+        <div class="bar-track" style="margin-bottom:10px;"><div class="bar-fill" style="width:${pct}%;"></div></div>
+
+        ${[
+          { key: 'bench', label: '벤치프레스' },
+          { key: 'squat', label: '스쿼트' },
+          { key: 'deadlift', label: '데드리프트' }
+        ].map(item => `
+          <div class="stat-row">
+            <strong style="font-size:13px;">${item.label}</strong>
+            <div class="stepper">
+              <button type="button" class="step-btn" onclick="ML.stepFitness('${item.key}', -5)">-</button>
+              <span class="num-editable" onclick="ML.editFitnessNum('${item.key}')">${f[item.key]}kg</span>
+              <button type="button" class="step-btn" onclick="ML.stepFitness('${item.key}', 5)">+</button>
+            </div>
+          </div>
+        `).join('')}
+        ${renderFitnessGraph()}
+      `;
+    } else {
+      bodyHtml = `
+        <div class="row-between" style="margin-bottom:8px;">
+          <span class="text-xs">턱걸이, 10km 러닝, 체중 감량 등 나만의 체력 목표</span>
+          <button type="button" class="btn btn-xs btn-gold" onclick="ML.openCustomFitnessModal()">+ 목표 추가</button>
+        </div>
+        ${cGoals.length ? cGoals.map(g => {
+          const gid = escHtml(g.id);
+          const gp = calcCustomGoalPct(g);
+          const dirTag = g.direction === 'down' ? '이하 목표' : '이상 목표';
+          return `
+            <div class="sub-card">
+              <div class="row-between" style="margin-bottom:6px;">
+                <div class="row-gap" style="min-width:0;">
+                  <strong style="font-size:13px;">${escHtml(g.title)}</strong>
+                  <span class="theme-tag">${dirTag}</span>
+                </div>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="ML.deleteCustomFitness('${gid}')">${ICONS.trash}</button>
+              </div>
+              <div class="row-between" style="margin-bottom:6px;">
+                <span class="text-xs num">달성 ${gp}% · 목표 <span class="num-editable subtle" onclick="ML.editCustomFitnessVal('${gid}', 'target')">${g.target}${escHtml(g.unit)}</span></span>
+                <div class="stepper">
+                  <button type="button" class="step-btn" onclick="ML.stepCustomFitness('${gid}', -1)">-</button>
+                  <span class="num-editable" onclick="ML.editCustomFitnessVal('${gid}', 'current')">${g.current}${escHtml(g.unit)}</span>
+                  <button type="button" class="step-btn" onclick="ML.stepCustomFitness('${gid}', 1)">+</button>
+                </div>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${gp}%;"></div></div>
+            </div>
+          `;
+        }).join('') : '<div class="empty-msg">등록된 자유 체력 목표가 없습니다. [+ 목표 추가]로 턱걸이·러닝·체중 등을 추가해 보세요.</div>'}
+      `;
+    }
 
     return `
       <div id="theme-card-fitness" class="card">
         <div class="card-head">
           <h2 class="card-title">${ICONS.fitness} 체력 <span class="text-xs num">· ${pct}%</span></h2>
-          <button type="button" class="btn btn-xs btn-gold" onclick="ML.recordFitnessSnapshot()">기록 저장</button>
+          ${f.mode !== 'custom'
+            ? '<button type="button" class="btn btn-xs btn-gold" onclick="ML.recordFitnessSnapshot()">기록 저장</button>'
+            : '<button type="button" class="btn btn-xs btn-gold" onclick="ML.openCustomFitnessModal()">+ 목표 추가</button>'}
         </div>
 
-        <div class="seg-tabs">
-          <button type="button" class="seg-btn ${f.mode === 'grade' ? 'active' : ''}" onclick="ML.setFitnessMode('grade')">체력검정 등급</button>
+        <div class="seg-tabs seg-tabs-3">
+          <button type="button" class="seg-btn ${f.mode === 'grade' ? 'active' : ''}" onclick="ML.setFitnessMode('grade')">체력검정</button>
           <button type="button" class="seg-btn ${f.mode === 'big3' ? 'active' : ''}" onclick="ML.setFitnessMode('big3')">3대 중량</button>
+          <button type="button" class="seg-btn ${f.mode === 'custom' ? 'active' : ''}" onclick="ML.setFitnessMode('custom')">자유 목표</button>
         </div>
 
-        ${f.mode === 'grade' ? `
-          <div class="stat-row">
-            <div>
-              <div style="font-weight:600; font-size:13px;">팔굽혀펴기 <span class="grade-badge grade-${pGrade}">${pGrade}</span></div>
-              <div class="text-xs">특급 72회 이상</div>
-            </div>
-            <div class="stepper">
-              <button type="button" class="step-btn" onclick="ML.stepFitness('pushups', -2)">-</button>
-              <span class="num-editable" onclick="ML.editFitnessNum('pushups')">${f.pushups}회</span>
-              <button type="button" class="step-btn" onclick="ML.stepFitness('pushups', 2)">+</button>
-            </div>
-          </div>
-
-          <div class="stat-row">
-            <div>
-              <div style="font-weight:600; font-size:13px;">윗몸일으키기 <span class="grade-badge grade-${sGrade}">${sGrade}</span></div>
-              <div class="text-xs">특급 86회 이상</div>
-            </div>
-            <div class="stepper">
-              <button type="button" class="step-btn" onclick="ML.stepFitness('situps', -2)">-</button>
-              <span class="num-editable" onclick="ML.editFitnessNum('situps')">${f.situps}회</span>
-              <button type="button" class="step-btn" onclick="ML.stepFitness('situps', 2)">+</button>
-            </div>
-          </div>
-
-          <div class="stat-row" style="margin-bottom:0;">
-            <div>
-              <div style="font-weight:600; font-size:13px;">3km 달리기 <span class="grade-badge grade-${rGrade}">${rGrade}</span></div>
-              <div class="text-xs">특급 12:30 이내</div>
-            </div>
-            <div class="stepper">
-              <button type="button" class="step-btn" onclick="ML.stepFitness('runSec', -5)">-</button>
-              <span class="num-editable" onclick="ML.editFitnessRun()">${formatSecToMinSec(f.runSec)}</span>
-              <button type="button" class="step-btn" onclick="ML.stepFitness('runSec', 5)">+</button>
-            </div>
-          </div>
-        ` : `
-          <div class="row-between" style="margin-bottom:8px;">
-            <span class="text-xs">현재 합계 <strong class="num" style="color:var(--accent);">${big3Total}kg</strong></span>
-            <span class="text-xs">목표 <span class="num-editable subtle" onclick="ML.editFitnessNum('targetBig3')">${f.targetBig3}kg</span></span>
-          </div>
-          <div class="bar-track" style="margin-bottom:10px;"><div class="bar-fill" style="width:${pct}%;"></div></div>
-
-          ${[
-            { key: 'bench', label: '벤치프레스' },
-            { key: 'squat', label: '스쿼트' },
-            { key: 'deadlift', label: '데드리프트' }
-          ].map(item => `
-            <div class="stat-row">
-              <strong style="font-size:13px;">${item.label}</strong>
-              <div class="stepper">
-                <button type="button" class="step-btn" onclick="ML.stepFitness('${item.key}', -5)">-</button>
-                <span class="num-editable" onclick="ML.editFitnessNum('${item.key}')">${f[item.key]}kg</span>
-                <button type="button" class="step-btn" onclick="ML.stepFitness('${item.key}', 5)">+</button>
-              </div>
-            </div>
-          `).join('')}
-        `}
+        ${bodyHtml}
       </div>
     `;
   }
@@ -1071,48 +1298,74 @@
     return `<span class="star-bar">${stars}<span class="text-xs num" style="margin-left:3px; color:${r > 0 ? 'var(--accent)' : 'var(--text-muted)'};">${r > 0 ? r.toFixed(1) : '평가'}</span></span>`;
   }
 
+  function renderBookItem(b) {
+    const bid = escHtml(b.id);
+    const tot = Math.max(1, Number(b.totalPages) || 1);
+    const bp = b.completed ? 100 : Math.min(100, Math.round((Number(b.currentPage || 0) / tot) * 100));
+    return `
+      <div class="sub-card">
+        <div class="row-between" style="margin-bottom:6px;">
+          <div style="min-width:0;">
+            <strong style="font-size:13px;">${escHtml(b.title)}</strong>
+            ${b.author ? `<span class="text-xs"> · ${escHtml(b.author)}</span>` : ''}
+          </div>
+          <div class="row-gap">
+            <button type="button" class="btn btn-xs ${b.completed ? 'btn-gold' : ''}" onclick="ML.toggleBookDone('${bid}')">${b.completed ? '완독' : '읽는 중'}</button>
+            <button type="button" class="btn btn-xs btn-ghost" onclick="ML.deleteBook('${bid}')">${ICONS.trash}</button>
+          </div>
+        </div>
+        ${!b.completed ? `
+          <div class="row-between" style="margin-bottom:6px;">
+            <span class="text-xs num">진도 ${bp}%</span>
+            <div class="stepper">
+              <button type="button" class="step-btn" onclick="ML.stepBookPage('${bid}', -10)">-</button>
+              <span class="num-editable" onclick="ML.editBookPage('${bid}')">${b.currentPage} / ${tot}p</span>
+              <button type="button" class="step-btn" onclick="ML.stepBookPage('${bid}', 10)">+</button>
+            </div>
+          </div>
+          <div class="bar-track" style="margin-bottom:8px;"><div class="bar-fill" style="width:${bp}%;"></div></div>
+        ` : ''}
+        <div class="row-between">
+          <div onclick="ML.cycleBookRating('${bid}')">${renderStarRating(b.rating)}</div>
+          <button type="button" class="btn btn-xs" onclick="ML.openBookReviewModal('${bid}')">${b.review ? '서평 수정' : '+ 한 줄 서평'}</button>
+        </div>
+        ${b.review ? `<div class="book-review-box">“${escHtml(b.review)}”</div>` : ''}
+      </div>
+    `;
+  }
+
   function renderReadingCard(pct) {
     const books = state.reading.books || [];
+    const targetBooks = Math.max(1, Number(state.reading.targetBooks || 12));
+    const readingBooks = books.filter(b => !b.completed);
+    const completedBooks = books.filter(b => b.completed);
+
+    const completedSection = completedBooks.length ? `
+      <button type="button" class="collapse-toggle" onclick="ML.toggleCompletedBooks()">
+        <span>완독한 책 <strong class="num" style="color:var(--accent);">${completedBooks.length}권</strong></span>
+        <span>${showCompletedBooks ? '접기 ▴' : '펼치기 ▾'}</span>
+      </button>
+      ${showCompletedBooks ? `<div class="collapse-body">${completedBooks.map(renderBookItem).join('')}</div>` : ''}
+    ` : '';
+
     return `
       <div id="theme-card-reading" class="card">
         <div class="card-head">
           <h2 class="card-title">${ICONS.reading} 독서 <span class="text-xs num">· ${pct}%</span></h2>
           <button type="button" class="btn btn-xs btn-gold" onclick="ML.openBookModal()">+ 도서 추가</button>
         </div>
-        ${books.length ? books.map(b => {
-          const bid = escHtml(b.id);
-          const tot = Math.max(1, Number(b.totalPages) || 1);
-          const bp = b.completed ? 100 : Math.min(100, Math.round((Number(b.currentPage || 0) / tot) * 100));
-          return `
-            <div class="sub-card">
-              <div class="row-between" style="margin-bottom:6px;">
-                <div style="min-width:0;">
-                  <strong style="font-size:13px;">${escHtml(b.title)}</strong>
-                  ${b.author ? `<span class="text-xs"> · ${escHtml(b.author)}</span>` : ''}
-                </div>
-                <div class="row-gap">
-                  <button type="button" class="btn btn-xs ${b.completed ? 'btn-gold' : ''}" onclick="ML.toggleBookDone('${bid}')">${b.completed ? '완독' : '읽는 중'}</button>
-                  <button type="button" class="btn btn-xs btn-ghost" onclick="ML.deleteBook('${bid}')">${ICONS.trash}</button>
-                </div>
-              </div>
-              <div class="row-between" style="margin-bottom:6px;">
-                <span class="text-xs num">진도 ${bp}%</span>
-                <div class="stepper">
-                  <button type="button" class="step-btn" onclick="ML.stepBookPage('${bid}', -10)">-</button>
-                  <span class="num-editable" onclick="ML.editBookPage('${bid}')">${b.currentPage} / ${tot}p</span>
-                  <button type="button" class="step-btn" onclick="ML.stepBookPage('${bid}', 10)">+</button>
-                </div>
-              </div>
-              <div class="bar-track" style="margin-bottom:8px;"><div class="bar-fill" style="width:${bp}%;"></div></div>
 
-              <div class="row-between">
-                <div onclick="ML.cycleBookRating('${bid}')">${renderStarRating(b.rating)}</div>
-                <button type="button" class="btn btn-xs" onclick="ML.openBookReviewModal('${bid}')">${b.review ? '서평 수정' : '+ 한 줄 서평'}</button>
-              </div>
-              ${b.review ? `<div class="book-review-box">“${escHtml(b.review)}”</div>` : ''}
-            </div>
-          `;
-        }).join('') : '<div class="empty-msg">등록된 도서가 없습니다.</div>'}
+        <div class="row-between" style="margin-bottom:7px;">
+          <span class="text-xs num">완독 <strong style="color:var(--accent);">${completedBooks.length}권</strong> · 읽는 중 ${readingBooks.length}권</span>
+          <span class="text-xs">목표 <span class="num-editable subtle" onclick="ML.editReadingTarget()">${targetBooks}권</span></span>
+        </div>
+        <div class="bar-track" style="margin-bottom:11px;"><div class="bar-fill" style="width:${pct}%;"></div></div>
+
+        ${readingBooks.length
+          ? readingBooks.map(renderBookItem).join('')
+          : `<div class="empty-msg">${completedBooks.length ? '현재 읽고 있는 도서가 없습니다. 새 책을 추가해 보세요.' : '등록된 도서가 없습니다.'}</div>`}
+
+        ${completedSection}
       </div>
     `;
   }
@@ -1310,7 +1563,9 @@
           <h2 class="card-title">${ICONS.discharge} 전역 준비 <span class="text-xs num">· ${pct}%</span></h2>
           <button type="button" class="btn btn-xs btn-gold" onclick="ML.openGoalModal()">+ 목표 추가</button>
         </div>
+        ${goals.length > 1 ? '<div class="text-xs" style="margin:-4px 0 9px; color:var(--text-muted);">왼쪽 핸들(⋮⋮)을 꾹 누른 채 위아래로 드래그해 순서를 바꿀 수 있습니다.</div>' : ''}
 
+        <div id="discharge-goals-list">
         ${goals.length ? goals.map(g => {
           const gid = escHtml(g.id);
           const ms = g.milestones || [];
@@ -1318,10 +1573,13 @@
           const gp = ms.length ? Math.round((doneCount / ms.length) * 100) : 0;
 
           return `
-            <div class="sub-card">
+            <div class="sub-card goal-card" data-goal-id="${gid}">
               <div class="row-between" style="margin-bottom:6px;">
-                <strong style="font-size:13px;">${escHtml(g.title)}</strong>
-                <div class="row-gap">
+                <div class="row-gap" style="min-width:0; flex:1;">
+                  <button type="button" class="drag-handle goal-drag-handle" aria-label="목표 순서 이동" title="꾹 눌러서 순서 이동">${ICONS.grip}</button>
+                  <strong style="font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escHtml(g.title)}</strong>
+                </div>
+                <div class="row-gap" style="flex-shrink:0;">
                   <span class="text-xs num">${doneCount}/${ms.length} (${gp}%)</span>
                   <button type="button" class="btn btn-xs" onclick="ML.openMilestoneModal('${gid}')">+ 단계</button>
                   <button type="button" class="btn btn-xs btn-ghost" onclick="ML.deleteGoal('${gid}')">${ICONS.trash}</button>
@@ -1329,10 +1587,12 @@
               </div>
               <div class="bar-track" style="margin-bottom:8px;"><div class="bar-fill" style="width:${gp}%;"></div></div>
 
+              <div class="ms-list" data-goal-id="${gid}">
               ${ms.length ? ms.map(m => {
                 const mid = escHtml(m.id);
                 return `
-                  <div class="row-between" style="padding:5px 2px; border-top:1px solid var(--border);">
+                  <div class="milestone-row" data-ms-id="${mid}">
+                    <button type="button" class="drag-handle ms-drag-handle" style="width:22px; height:24px;" aria-label="단계 순서 이동" title="꾹 눌러서 순서 이동">${ICONS.grip}</button>
                     <div class="row-gap" style="flex:1; min-width:0; cursor:pointer;" onclick="ML.toggleMilestone('${gid}', '${mid}')">
                       <span class="check-circle ${m.done ? 'checked' : ''}" style="width:18px; height:18px;">
                         ${m.done ? ICONS.check : ''}
@@ -1343,11 +1603,153 @@
                   </div>
                 `;
               }).join('') : '<div class="text-xs">세부 단계를 추가해 진행도를 체크하세요.</div>'}
+              </div>
             </div>
           `;
         }).join('') : '<div class="empty-msg">등록된 전역 준비 목표가 없습니다.</div>'}
+        </div>
       </div>
     `;
+  }
+
+  // =========================================================================
+  // LONG-PRESS DRAG-TO-REORDER ENGINE (Discharge Goals & Milestones)
+  // =========================================================================
+  function attachLongPressDrag({ container, itemSelector, handleSelector, onReorder }) {
+    if (!container) return;
+    const handles = container.querySelectorAll(handleSelector);
+    handles.forEach(handle => {
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        const item = handle.closest(itemSelector);
+        if (!item || item.parentElement !== container) return;
+
+        e.preventDefault();
+        e.stopPropagation();
+
+        const pointerId = e.pointerId;
+        let lastY = e.clientY;
+        let isDragging = false;
+        let scrollRaf = null;
+        handle.classList.add('pressing');
+
+        const autoScrollStep = () => {
+          if (!isDragging) return;
+          const edge = 88;
+          if (lastY < edge) {
+            window.scrollBy(0, -Math.max(4, (edge - lastY) * 0.22));
+          } else if (lastY > window.innerHeight - edge) {
+            window.scrollBy(0, Math.max(4, (lastY - (window.innerHeight - edge)) * 0.22));
+          }
+          scrollRaf = requestAnimationFrame(autoScrollStep);
+        };
+
+        const startDrag = () => {
+          isDragging = true;
+          item.classList.add('dragging');
+          if (navigator.vibrate) {
+            try { navigator.vibrate(15); } catch (err) {}
+          }
+          try { handle.setPointerCapture(pointerId); } catch (err) {}
+          scrollRaf = requestAnimationFrame(autoScrollStep);
+        };
+
+        const holdTimer = setTimeout(startDrag, 150);
+
+        const onMove = (ev) => {
+          if (ev.pointerId !== pointerId) return;
+          lastY = ev.clientY;
+          if (!isDragging) return;
+          ev.preventDefault();
+
+          const siblings = Array.from(container.children).filter(
+            el => el.matches(itemSelector) && el !== item
+          );
+          for (const sib of siblings) {
+            const rect = sib.getBoundingClientRect();
+            const midY = rect.top + rect.height / 2;
+            if (ev.clientY < midY) {
+              if (item.nextElementSibling !== sib) {
+                container.insertBefore(item, sib);
+              }
+              return;
+            }
+          }
+          if (siblings.length) {
+            const lastSib = siblings[siblings.length - 1];
+            const rect = lastSib.getBoundingClientRect();
+            if (ev.clientY >= rect.top + rect.height / 2) {
+              container.appendChild(item);
+            }
+          }
+        };
+
+        const cleanup = (ev) => {
+          if (ev && ev.pointerId !== pointerId) return;
+          clearTimeout(holdTimer);
+          cancelAnimationFrame(scrollRaf);
+          handle.classList.remove('pressing');
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', cleanup);
+          window.removeEventListener('pointercancel', cleanup);
+          try { handle.releasePointerCapture(pointerId); } catch (err) {}
+
+          if (isDragging) {
+            item.classList.remove('dragging');
+            const newOrder = Array.from(container.children).filter(el => el.matches(itemSelector));
+            onReorder(newOrder);
+          } else {
+            showToast('왼쪽 핸들(⋮⋮)을 꾹 누른 채 위아래로 드래그해 순서를 바꾸세요.');
+          }
+        };
+
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', cleanup);
+        window.addEventListener('pointercancel', cleanup);
+      });
+    });
+  }
+
+  function bindDischargeDrag() {
+    const goalsList = document.getElementById('discharge-goals-list');
+    if (goalsList) {
+      attachLongPressDrag({
+        container: goalsList,
+        itemSelector: '.goal-card',
+        handleSelector: '.goal-drag-handle',
+        onReorder: (orderedEls) => {
+          const idOrder = orderedEls.map(el => el.dataset.goalId);
+          const map = new Map((state.discharge.goals || []).map(g => [String(g.id), g]));
+          const reordered = idOrder.map(id => map.get(String(id))).filter(Boolean);
+          if (reordered.length === state.discharge.goals.length) {
+            state.discharge.goals = reordered;
+            saveState();
+            renderThemes();
+          }
+        }
+      });
+    }
+
+    document.querySelectorAll('.ms-list').forEach(msList => {
+      const gid = msList.dataset.goalId;
+      attachLongPressDrag({
+        container: msList,
+        itemSelector: '.milestone-row',
+        handleSelector: '.ms-drag-handle',
+        onReorder: (orderedEls) => {
+          const g = (state.discharge.goals || []).find(x => sameId(x.id, gid));
+          if (!g) return;
+          const idOrder = orderedEls.map(el => el.dataset.msId);
+          const map = new Map((g.milestones || []).map(m => [String(m.id), m]));
+          const reordered = idOrder.map(id => map.get(String(id))).filter(Boolean);
+          if (reordered.length === g.milestones.length) {
+            g.milestones = reordered;
+            saveState();
+            renderThemes();
+          }
+        }
+      });
+    });
   }
 
   // =========================================================================
@@ -1356,6 +1758,16 @@
   function setFitnessMode(mode) {
     state.fitness.mode = mode;
     saveState();
+    renderThemes();
+  }
+
+  function setFitGraphMetric(metric) {
+    fitGraphMetric = metric;
+    renderThemes();
+  }
+
+  function toggleFitHistoryList() {
+    showFitHistoryList = !showFitHistoryList;
     renderThemes();
   }
 
@@ -1422,18 +1834,219 @@
   }
 
   function recordFitnessSnapshot() {
-    state.fitness.history.push({
-      date: getTodayStr(),
-      pushups: state.fitness.pushups,
-      situps: state.fitness.situps,
-      runSec: state.fitness.runSec,
-      big3: state.fitness.bench + state.fitness.squat + state.fitness.deadlift
+    const today = getTodayStr();
+    const big3 = state.fitness.bench + state.fitness.squat + state.fitness.deadlift;
+    const existing = (state.fitness.history || []).find(h => h.date === today);
+    if (existing) {
+      existing.pushups = state.fitness.pushups;
+      existing.situps = state.fitness.situps;
+      existing.runSec = state.fitness.runSec;
+      existing.big3 = big3;
+    } else {
+      state.fitness.history.push({
+        id: uid('fh'),
+        date: today,
+        pushups: state.fitness.pushups,
+        situps: state.fitness.situps,
+        runSec: state.fitness.runSec,
+        big3
+      });
+    }
+    saveState();
+    renderThemes();
+    showToast('현재 체력 기록이 추이 그래프에 저장되었습니다.');
+  }
+
+  function openFitnessHistoryModal() {
+    const f = state.fitness;
+    const big3 = f.bench + f.squat + f.deadlift;
+    const rMin = Math.floor(f.runSec / 60);
+    const rSec = f.runSec % 60;
+    openEditModal('측정 기록 날짜별 추가', `
+      <div class="form-field">
+        <label class="form-label">측정 날짜</label>
+        <input id="fh-date" type="date" class="input" value="${getTodayStr()}" />
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="form-field">
+          <label class="form-label">팔굽혀펴기 (회)</label>
+          <input id="fh-push" type="number" class="input" value="${f.pushups}" />
+        </div>
+        <div class="form-field">
+          <label class="form-label">윗몸일으키기 (회)</label>
+          <input id="fh-sit" type="number" class="input" value="${f.situps}" />
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+        <div class="form-field">
+          <label class="form-label">3km (분)</label>
+          <input id="fh-rmin" type="number" class="input" value="${rMin}" />
+        </div>
+        <div class="form-field">
+          <label class="form-label">3km (초)</label>
+          <input id="fh-rsec" type="number" class="input" value="${rSec}" />
+        </div>
+        <div class="form-field">
+          <label class="form-label">3대 합계 (kg)</label>
+          <input id="fh-big3" type="number" class="input" value="${big3}" />
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
+        <button type="button" class="btn btn-primary btn-full" onclick="ML.submitFitnessHistory()">저장</button>
+      </div>
+    `);
+  }
+
+  function submitFitnessHistory() {
+    const date = document.getElementById('fh-date').value || getTodayStr();
+    const pushups = Math.max(0, parseInt(document.getElementById('fh-push').value, 10) || 0);
+    const situps = Math.max(0, parseInt(document.getElementById('fh-sit').value, 10) || 0);
+    const rMin = Math.max(5, parseInt(document.getElementById('fh-rmin').value, 10) || 13);
+    const rSec = Math.max(0, Math.min(59, parseInt(document.getElementById('fh-rsec').value, 10) || 0));
+    const big3 = Math.max(0, parseInt(document.getElementById('fh-big3').value, 10) || 0);
+
+    const existing = (state.fitness.history || []).find(h => h.date === date);
+    if (existing) {
+      existing.pushups = pushups;
+      existing.situps = situps;
+      existing.runSec = rMin * 60 + rSec;
+      existing.big3 = big3;
+    } else {
+      state.fitness.history.push({
+        id: uid('fh'),
+        date,
+        pushups,
+        situps,
+        runSec: rMin * 60 + rSec,
+        big3
+      });
+    }
+    saveState();
+    closeEditModal();
+    renderThemes();
+    showToast('측정 기록이 추가되었습니다.');
+  }
+
+  function deleteFitnessHistory(id) {
+    state.fitness.history = (state.fitness.history || []).filter(h => !sameId(h.id, id));
+    saveState();
+    renderThemes();
+  }
+
+  // Custom Fitness Goals
+  function openCustomFitnessModal() {
+    openEditModal('자유 체력 목표 추가', `
+      <div class="form-field">
+        <label class="form-label">목표명</label>
+        <input id="cf-title" class="input" placeholder="예: 턱걸이, 10km 러닝, 체중 감량" />
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="form-field">
+          <label class="form-label">현재 수치</label>
+          <input id="cf-cur" type="number" step="any" class="input" value="0" />
+        </div>
+        <div class="form-field">
+          <label class="form-label">목표 수치</label>
+          <input id="cf-tgt" type="number" step="any" class="input" value="20" />
+        </div>
+      </div>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="form-field">
+          <label class="form-label">단위</label>
+          <input id="cf-unit" class="input" value="회" placeholder="회, km, kg, 분" />
+        </div>
+        <div class="form-field">
+          <label class="form-label">달성 방향</label>
+          <select id="cf-dir" class="select">
+            <option value="up">목표 이상 (증가)</option>
+            <option value="down">목표 이하 (감소/단축)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
+        <button type="button" class="btn btn-primary btn-full" onclick="ML.submitCustomFitness()">추가</button>
+      </div>
+    `);
+  }
+
+  function submitCustomFitness() {
+    const title = document.getElementById('cf-title').value.trim();
+    const current = Math.max(0, Number(document.getElementById('cf-cur').value) || 0);
+    const target = Math.max(0.1, Number(document.getElementById('cf-tgt').value) || 10);
+    const unit = document.getElementById('cf-unit').value.trim() || '회';
+    const direction = document.getElementById('cf-dir').value === 'down' ? 'down' : 'up';
+    if (!title) { showToast('목표명을 입력해 주세요.'); return; }
+    if (!assertSafeText(title, '체력 목표')) return;
+
+    if (!Array.isArray(state.fitness.customGoals)) state.fitness.customGoals = [];
+    state.fitness.customGoals.push({
+      id: uid('fg'),
+      title,
+      current,
+      target,
+      unit,
+      direction
     });
     saveState();
-    showToast('현재 체력 기록이 저장되었습니다.');
+    closeEditModal();
+    renderThemes();
+  }
+
+  function stepCustomFitness(id, delta) {
+    const g = (state.fitness.customGoals || []).find(x => sameId(x.id, id));
+    if (!g) return;
+    g.current = Math.max(0, Math.round((Number(g.current || 0) + delta) * 10) / 10);
+    saveState();
+    renderThemes();
+  }
+
+  function editCustomFitnessVal(id, field) {
+    const g = (state.fitness.customGoals || []).find(x => sameId(x.id, id));
+    if (!g) return;
+    openNumModal({
+      title: `${g.title} ${field === 'target' ? '목표 수치' : '현재 수치'}`,
+      value: g[field],
+      unit: g.unit || '',
+      min: field === 'target' ? 0.1 : 0,
+      max: 10000,
+      onConfirm: (v) => {
+        g[field] = v;
+        saveState();
+        renderThemes();
+      }
+    });
+  }
+
+  function deleteCustomFitness(id) {
+    state.fitness.customGoals = (state.fitness.customGoals || []).filter(x => !sameId(x.id, id));
+    saveState();
+    renderThemes();
   }
 
   // Reading
+  function editReadingTarget() {
+    openNumModal({
+      title: '전역 목표 독서 권수',
+      value: state.reading.targetBooks || 12,
+      unit: '권',
+      min: 1,
+      max: 500,
+      integer: true,
+      onConfirm: (v) => {
+        state.reading.targetBooks = v;
+        saveState();
+        renderThemes();
+      }
+    });
+  }
+
+  function toggleCompletedBooks() {
+    showCompletedBooks = !showCompletedBooks;
+    renderThemes();
+  }
+
   function openBookModal() {
     openEditModal('도서 추가', `
       <div class="form-field">
@@ -1487,6 +2100,7 @@
     b.completed = b.currentPage >= b.totalPages;
     saveState();
     renderThemes();
+    if (b.completed) showToast(`『${b.title}』 완독! 하단 완독 목록으로 이동했습니다.`);
   }
 
   function editBookPage(id) {
@@ -1504,6 +2118,7 @@
         b.completed = b.currentPage >= b.totalPages;
         saveState();
         renderThemes();
+        if (b.completed) showToast(`『${b.title}』 완독! 하단 완독 목록으로 이동했습니다.`);
       }
     });
   }
@@ -1515,6 +2130,7 @@
     if (b.completed) b.currentPage = b.totalPages;
     saveState();
     renderThemes();
+    if (b.completed) showToast(`『${b.title}』 완독 처리되었습니다.`);
   }
 
   function cycleBookRating(id) {
@@ -2138,10 +2754,43 @@
     showToast('초기화가 완료되었습니다.');
   }
 
+  function renderOnboardingThemes() {
+    const pillsEl = document.getElementById('ob-theme-pills');
+    const hintEl = document.getElementById('ob-theme-hint');
+    if (pillsEl) {
+      pillsEl.innerHTML = Object.keys(THEME_META).map(key => {
+        const active = obSelectedThemes.includes(key);
+        return `<button type="button" class="pill ${active ? 'active' : ''}" onclick="ML.toggleObTheme('${key}')">${THEME_META[key].label}</button>`;
+      }).join('');
+    }
+    if (hintEl) {
+      hintEl.innerHTML = `<strong style="color:var(--accent);">${THEME_META[obHintKey].label}</strong> · ${THEME_HINTS[obHintKey]}`;
+    }
+  }
+
+  function toggleObTheme(key) {
+    obHintKey = key;
+    const idx = obSelectedThemes.indexOf(key);
+    if (idx >= 0) {
+      if (obSelectedThemes.length === 1) {
+        showToast('최소 1개 테마는 선택해 주세요.');
+        renderOnboardingThemes();
+        return;
+      }
+      obSelectedThemes.splice(idx, 1);
+    } else {
+      obSelectedThemes.push(key);
+    }
+    renderOnboardingThemes();
+  }
+
   function openOnboardingIfNeeded() {
     if (state.onboarded) return false;
     document.getElementById('ob-start-date').value = state.settings.startDate;
     document.getElementById('ob-end-date').value = state.settings.endDate;
+    obSelectedThemes = [...(state.today.activeThemes || Object.keys(THEME_META))];
+    obHintKey = obSelectedThemes[0] || 'fitness';
+    renderOnboardingThemes();
     document.getElementById('onboarding-backdrop').classList.add('open');
     return true;
   }
@@ -2152,8 +2801,12 @@
       const e = document.getElementById('ob-end-date').value;
       if (s) state.settings.startDate = s;
       if (e) state.settings.endDate = e;
+      if (obSelectedThemes.length > 0) {
+        state.today.activeThemes = [...obSelectedThemes];
+      }
     }
     state.onboarded = true;
+    state.firstRoutineGuideDone = false;
     saveState();
     document.getElementById('onboarding-backdrop').classList.remove('open');
     showIntro(true);
@@ -2288,7 +2941,9 @@
     toggleNightPeek,
     skipIntro,
     previewIntro,
+    toggleObTheme,
     completeOnboarding,
+    dismissFirstGuide,
     editTodayHours,
     setCondition,
     toggleActiveTheme,
@@ -2304,11 +2959,23 @@
     onReflectionInput,
     saveReflection,
     setFitnessMode,
+    setFitGraphMetric,
+    toggleFitHistoryList,
     stepFitness,
     editFitnessNum,
     editFitnessRun,
     submitFitnessRun,
     recordFitnessSnapshot,
+    openFitnessHistoryModal,
+    submitFitnessHistory,
+    deleteFitnessHistory,
+    openCustomFitnessModal,
+    submitCustomFitness,
+    stepCustomFitness,
+    editCustomFitnessVal,
+    deleteCustomFitness,
+    editReadingTarget,
+    toggleCompletedBooks,
     openBookModal,
     submitBook,
     stepBookPage,

@@ -1,7 +1,8 @@
 /* ============================================================================
- * Milli-Log v2.3 — aiService.js
+ * Milli-Log v2.3.1 — aiService.js
  * Priority: 1) Personal API Key (localStorage) -> 2) Shared /api/ai -> 3) Local Rule
- * Supports User Feedback Re-planning, Persistent Pacing Preferences & Security Filter.
+ * Supports User Feedback Re-planning, Custom Fitness Goals, Persistent Pacing
+ * Preferences & Security Filter.
  * ============================================================================ */
 (function (global) {
   'use strict';
@@ -232,10 +233,14 @@
     const currentLearn = (state.learning.items || []).find(i => i.current < i.total) || (state.learning.items || [])[0];
     const firstGoal = (state.discharge.goals || []).find(g => (g.milestones || []).some(m => !m.done)) || (state.discharge.goals || [])[0];
     const nextMilestone = firstGoal ? (firstGoal.milestones || []).find(m => !m.done) : null;
+    const firstCustomFit = (state.fitness.customGoals || [])[0];
 
     const getTitleForMins = (themeKey, mins) => {
       if (themeKey === 'fitness') {
         if (condition === 'low') return `스트레칭 및 코어 ${mins}분`;
+        if (state.fitness.mode === 'custom' && firstCustomFit) {
+          return `${firstCustomFit.title} 훈련 ${mins}분`;
+        }
         return state.fitness.mode === 'big3' ? `웨이트 트레이닝 ${mins}분` : `팔굽·윗몸·러닝 ${mins}분`;
       }
       if (themeKey === 'reading') {
@@ -307,6 +312,11 @@
     const safeLearn = (state.learning.items || []).find(i => i.current < i.total);
     const safeGoal = (state.discharge.goals || []).find(g => (g.milestones || []).some(m => !m.done));
     const safeMilestone = safeGoal ? (safeGoal.milestones || []).find(m => !m.done) : null;
+    const customFitSummary = (state.fitness.customGoals || [])
+      .slice(0, 3)
+      .map(g => `${sanitizeText(g.title)}(${g.current}/${g.target}${sanitizeText(g.unit)})`)
+      .filter(Boolean)
+      .join(', ');
 
     const cleanReflections = (recentReflections || [])
       .map(r => ({ date: r.date, text: sanitizeText(r.text) }))
@@ -336,6 +346,12 @@
       ? currentBlocks.map(b => `- [${themeNames[b.theme] || b.theme}] ${sanitizeText(b.title)} (${b.minutes}분)`).join('\n')
       : '없음';
 
+    const fitModeInfo = state.fitness.mode === 'custom'
+      ? `자유 체력 목표: ${customFitSummary || '없음'}`
+      : state.fitness.mode === 'big3'
+        ? `3대 중량 (합계 ${state.fitness.bench + state.fitness.squat + state.fitness.deadlift}/${state.fitness.targetBig3}kg)`
+        : '군 체력검정 (팔굽·윗몸·3km)';
+
     const prompt = `당신은 담백하고 현실적인 개인 일정·성장 비서입니다.
 사용자의 오늘 가용 시간, 컨디션, 목표, 그리고 사용자 피드백을 바탕으로 실행 가능한 개인정비 타임블록을 JSON으로 작성하세요.
 감성적 비유, 별빛·행군 같은 수식어, 과장된 칭찬은 절대 사용하지 마세요.
@@ -349,6 +365,7 @@
 - 오늘 가용 시간: 총 ${totalMins}분 (${isWeekend ? '주말' : '주중'}, 시작 기준 ${String(startH).padStart(2, '0')}:00)
 - 컨디션: ${condition === 'high' ? '좋음' : condition === 'mid' ? '보통' : '피곤함'}
 - 선택 항목: ${selectedKeys.map(k => `${k}(${themeNames[k]})`).join(', ')}
+- 체력 목표: ${fitModeInfo}
 - 현재 독서: ${safeBook ? sanitizeText(safeBook.title) + ` (${safeBook.currentPage}/${safeBook.totalPages}p)` : '없음'}
 - 현재 학습: ${safeLearn ? sanitizeText(safeLearn.title) + ` (${safeLearn.current}/${safeLearn.total}${sanitizeText(safeLearn.unit)})` : '없음'}
 - 전역 준비 다음 단계: ${safeMilestone ? sanitizeText(safeGoal.title) + ' - ' + sanitizeText(safeMilestone.text) : '없음'}
