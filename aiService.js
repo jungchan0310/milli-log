@@ -1,5 +1,5 @@
 /* ============================================================================
- * Milli-Log v2.3.1 — aiService.js
+ * Milli-Log v2.3.2 — aiService.js
  * Priority: 1) Personal API Key (localStorage) -> 2) Shared /api/ai -> 3) Local Rule
  * Supports User Feedback Re-planning, Custom Fitness Goals, Persistent Pacing
  * Preferences & Security Filter.
@@ -222,10 +222,18 @@
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
-  function buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend, feedbackNote = '' }) {
+  function parseStartTime(startTime, isWeekend) {
+    if (typeof startTime === 'string' && /^\d{1,2}:\d{2}$/.test(startTime.trim())) {
+      const [h, m] = startTime.trim().split(':').map(Number);
+      if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return { h, m };
+    }
+    return isWeekend ? { h: 9, m: 0 } : { h: 18, m: 0 };
+  }
+
+  function buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend, startTime, feedbackNote = '' }) {
     const totalMins = Math.max(30, Math.round(hours * 60));
     const themes = activeThemes.length > 0 ? activeThemes : ['fitness', 'reading'];
-    const startH = isWeekend ? 13 : 18;
+    const { h: startH, m: startM } = parseStartTime(startTime, isWeekend);
     const maxBlock = condition === 'high' ? 50 : condition === 'mid' ? 40 : 30;
     const breakMin = condition === 'low' ? 15 : 10;
 
@@ -266,7 +274,7 @@
     while (remaining >= 20 && blocks.length < 5) {
       const themeKey = themes[idx % themes.length];
       const alloc = Math.min(maxBlock, remaining >= maxBlock + 20 ? maxBlock : remaining);
-      const timeLabel = `${formatTimeAdd(startH, 0, offset)}~${formatTimeAdd(startH, 0, offset + alloc)}`;
+      const timeLabel = `${formatTimeAdd(startH, startM, offset)}~${formatTimeAdd(startH, startM, offset + alloc)}`;
       blocks.push({
         id: 'tb_' + Date.now() + '_' + idx,
         theme: themeKey,
@@ -297,12 +305,13 @@
     activeThemes,
     state,
     isWeekend,
+    startTime,
     recentReflections,
     currentBlocks = [],
     feedbackNote = '',
     savedPreferences = []
   }) {
-    const fallback = () => buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend, feedbackNote });
+    const fallback = () => buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend, startTime, feedbackNote });
     if (!hasPersonalKey() && !serverChecked) {
       await probeServerStatus();
     }
@@ -339,7 +348,8 @@
     };
 
     const selectedKeys = activeThemes.length > 0 ? activeThemes : ['fitness', 'reading'];
-    const startH = isWeekend ? 13 : 18;
+    const { h: startH, m: startM } = parseStartTime(startTime, isWeekend);
+    const startLabel = `${String(startH).padStart(2, '0')}:${String(startM).padStart(2, '0')}`;
     const totalMins = Math.round(hours * 60);
 
     const existingPlanText = Array.isArray(currentBlocks) && currentBlocks.length > 0
@@ -362,7 +372,7 @@
 - 체력·학습: 가용 시간 내에서 집중력이 유지되는 30~60분 단위로 배분하세요.
 
 [조건]
-- 오늘 가용 시간: 총 ${totalMins}분 (${isWeekend ? '주말' : '주중'}, 시작 기준 ${String(startH).padStart(2, '0')}:00)
+- 오늘 가용 시간: 총 ${totalMins}분 (${isWeekend ? '주말' : '주중'}, 시작 기준 ${startLabel})
 - 컨디션: ${condition === 'high' ? '좋음' : condition === 'mid' ? '보통' : '피곤함'}
 - 선택 항목: ${selectedKeys.map(k => `${k}(${themeNames[k]})`).join(', ')}
 - 체력 목표: ${fitModeInfo}
@@ -408,7 +418,7 @@ ${existingPlanText}
         const mins = Math.max(15, Math.min(120, parseInt(b.minutes, 10) || 30));
         const theme = validThemes.has(b.theme) ? b.theme : selectedKeys[i % selectedKeys.length];
         const title = sanitizeText(String(b.title || '개인정비 루틴')) || '개인정비 항목';
-        const timeLabel = `${formatTimeAdd(startH, 0, offset)}~${formatTimeAdd(startH, 0, offset + mins)}`;
+        const timeLabel = `${formatTimeAdd(startH, startM, offset)}~${formatTimeAdd(startH, startM, offset + mins)}`;
         offset += mins + breakMin;
         return {
           id: 'tb_ai_' + Date.now() + '_' + i,

@@ -548,6 +548,22 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .input-compact-time {
+      padding: 4px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    .input-compact-time:focus {
+      border-color: var(--accent-border);
+    }
+
     .form-field {
       margin-bottom: 12px;
     }
@@ -1308,6 +1324,11 @@
         </div>
 
         <div class="row-between" style="margin-bottom:10px;">
+          <span class="text-xs">시작 시각</span>
+          <input id="home-start-time" type="time" class="input-compact-time" value="18:00" onchange="ML.setTodayStartTime(this.value)" aria-label="오늘 개인정비 시작 시각" />
+        </div>
+
+        <div class="row-between" style="margin-bottom:10px;">
           <span class="text-xs">컨디션</span>
           <div id="home-cond-pills" class="pill-row">
             <button type="button" class="pill" data-cond="high" onclick="ML.setCondition('high')">좋음</button>
@@ -1445,12 +1466,24 @@
         </div>
 
         <div class="stat-row">
-          <span style="font-size:13px;">주중 기본 개인정비</span>
-          <span class="text-xs"><span id="set-weekday-hours" class="num-editable" onclick="ML.editDefaultHours('weekdayHours')">2.5</span> 시간</span>
+          <div>
+            <div style="font-size:13px;">주중 기본 개인정비</div>
+            <div class="text-xs">월~금 자동 적용</div>
+          </div>
+          <div class="row-gap">
+            <input id="set-weekday-start" type="time" class="input-compact-time" value="18:00" onchange="ML.updateDefaultStartTime('weekdayStart', this.value)" aria-label="주중 시작 시각" />
+            <span class="text-xs"><span id="set-weekday-hours" class="num-editable" onclick="ML.editDefaultHours('weekdayHours')">2.5</span>시간</span>
+          </div>
         </div>
         <div class="stat-row">
-          <span style="font-size:13px;">주말 기본 개인정비</span>
-          <span class="text-xs"><span id="set-weekend-hours" class="num-editable" onclick="ML.editDefaultHours('weekendHours')">5.0</span> 시간</span>
+          <div>
+            <div style="font-size:13px;">주말 기본 개인정비</div>
+            <div class="text-xs">토·일 자동 적용</div>
+          </div>
+          <div class="row-gap">
+            <input id="set-weekend-start" type="time" class="input-compact-time" value="09:00" onchange="ML.updateDefaultStartTime('weekendStart', this.value)" aria-label="주말 시작 시각" />
+            <span class="text-xs"><span id="set-weekend-hours" class="num-editable" onclick="ML.editDefaultHours('weekendHours')">5.0</span>시간</span>
+          </div>
         </div>
 
         <div class="sub-card" style="margin-top:8px;">
@@ -1514,7 +1547,7 @@
 
         <div class="row-between" style="margin-bottom:10px; padding:7px 10px; border-radius:9px; background:var(--surface-2); border:1px solid var(--border);">
           <span class="text-xs">현재 버전</span>
-          <strong id="app-version-label" class="text-xs num" style="color:var(--accent);">v2.3.1</strong>
+          <strong id="app-version-label" class="text-xs num" style="color:var(--accent);">v2.3.2</strong>
         </div>
 
         <button id="btn-pwa-install" type="button" class="btn btn-primary btn-full" style="display:none; margin-bottom:10px;">

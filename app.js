@@ -1,5 +1,5 @@
 /* ============================================================================
- * Milli-Log v2.3.1 — app.js
+ * Milli-Log v2.3.2 — app.js
  * Commercial-Grade State Management, Concept Intro, Theme-Guided Onboarding,
  * Fitness Growth Graph & Custom Goals, Reading Target & Completed Collapse,
  * Long-Press Drag-to-Reorder Discharge Goals, AI Feedback & Auto-Savings.
@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
 
-  const APP_VERSION = '2.3.1';
+  const APP_VERSION = '2.3.2';
   const STORAGE_KEY = 'milli_log_state_v2';
 
   const INTRO_QUOTES = [
@@ -66,6 +66,14 @@
 
   function pad2(n) {
     return String(n).padStart(2, '0');
+  }
+
+  function normalizeTimeStr(val, fallback) {
+    if (typeof val === 'string' && /^\d{1,2}:\d{2}$/.test(val.trim())) {
+      const [h, m] = val.trim().split(':').map(Number);
+      if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return `${pad2(h)}:${pad2(m)}`;
+    }
+    return fallback;
   }
 
   function getTodayStr() {
@@ -136,12 +144,15 @@
         endDate: toISO(end),
         weekdayHours: 2.5,
         weekendHours: 5.0,
+        weekdayStart: '18:00',
+        weekendStart: '09:00',
         introEnabled: true
       },
       aiPreferences: [],
       today: {
         date: getTodayStr(),
         hours: isWeekendDate() ? 5.0 : 2.5,
+        startTime: isWeekendDate() ? '09:00' : '18:00',
         condition: 'mid',
         activeThemes: ['fitness', 'reading', 'learning', 'finance', 'discharge'],
         coachNote: '',
@@ -274,6 +285,10 @@
       : [];
 
     const isAlreadyOnboarded = raw.onboarded !== undefined ? Boolean(raw.onboarded) : true;
+    const wkdayStart = normalizeTimeStr(raw.settings?.weekdayStart, def.settings.weekdayStart);
+    const wkndStart = normalizeTimeStr(raw.settings?.weekendStart, def.settings.weekendStart);
+    const rawTodayDate = raw.today?.date || getTodayStr();
+    const defaultTodayStart = isWeekendDate(rawTodayDate) ? wkndStart : wkdayStart;
 
     state = {
       version: APP_VERSION,
@@ -286,12 +301,15 @@
         endDate: raw.settings?.endDate || def.settings.endDate,
         weekdayHours: Number(raw.settings?.weekdayHours ?? def.settings.weekdayHours),
         weekendHours: Number(raw.settings?.weekendHours ?? def.settings.weekendHours),
+        weekdayStart: wkdayStart,
+        weekendStart: wkndStart,
         introEnabled: raw.settings?.introEnabled !== undefined ? Boolean(raw.settings.introEnabled) : true
       },
       aiPreferences: Array.isArray(raw.aiPreferences) ? raw.aiPreferences.slice(-8) : [],
       today: {
-        date: raw.today?.date || getTodayStr(),
+        date: rawTodayDate,
         hours: Number(raw.today?.hours ?? def.today.hours),
+        startTime: normalizeTimeStr(raw.today?.startTime, defaultTodayStart),
         condition: raw.today?.condition || 'mid',
         activeThemes: Array.isArray(raw.today?.activeThemes) && raw.today.activeThemes.length
           ? raw.today.activeThemes
@@ -368,9 +386,11 @@
     const todayStr = getTodayStr();
     if (state.today.date !== todayStr) {
       archiveTodayToLogs(state.today.date);
+      const wknd = isWeekendDate(todayStr);
       state.today = {
         date: todayStr,
-        hours: isWeekendDate(todayStr) ? state.settings.weekendHours : state.settings.weekdayHours,
+        hours: wknd ? state.settings.weekendHours : state.settings.weekdayHours,
+        startTime: wknd ? state.settings.weekendStart : state.settings.weekdayStart,
         condition: 'mid',
         activeThemes: state.today.activeThemes,
         coachNote: '',
@@ -770,9 +790,18 @@
     const curHours = Number(state.today.hours);
     document.getElementById('home-hours-display').textContent = curHours.toFixed(1);
 
+    const isWknd = isWeekendDate(state.today.date);
+    const curStart = normalizeTimeStr(
+      state.today.startTime,
+      isWknd ? state.settings.weekendStart : state.settings.weekdayStart
+    );
     const dayTypeEl = document.getElementById('home-day-type');
     if (dayTypeEl) {
-      dayTypeEl.textContent = isWeekendDate(state.today.date) ? '주말 · 13:00~' : '주중 · 18:00~';
+      dayTypeEl.textContent = `${isWknd ? '주말' : '주중'} · ${curStart}~`;
+    }
+    const startInputEl = document.getElementById('home-start-time');
+    if (startInputEl && document.activeElement !== startInputEl) {
+      startInputEl.value = curStart;
     }
 
     const sliderEl = document.getElementById('home-hours-slider');
@@ -892,6 +921,15 @@
     saveState();
   }
 
+  function setTodayStartTime(val) {
+    const fallback = isWeekendDate(state.today.date) ? state.settings.weekendStart : state.settings.weekdayStart;
+    const normalized = normalizeTimeStr(val, fallback);
+    state.today.startTime = normalized;
+    saveState();
+    renderHome();
+    showToast(`오늘 시작 시각을 ${normalized}으로 변경했습니다.`);
+  }
+
   function jumpToSchedules() {
     switchTab('calendar');
     setTimeout(() => {
@@ -951,6 +989,7 @@
         activeThemes: state.today.activeThemes,
         state,
         isWeekend: isWeekendDate(state.today.date),
+        startTime: state.today.startTime,
         recentReflections,
         currentBlocks: state.today.blocks || [],
         feedbackNote,
@@ -2805,6 +2844,10 @@
     document.getElementById('set-end-date').value = state.settings.endDate;
     document.getElementById('set-weekday-hours').textContent = Number(state.settings.weekdayHours).toFixed(1);
     document.getElementById('set-weekend-hours').textContent = Number(state.settings.weekendHours).toFixed(1);
+    const wkdayStartEl = document.getElementById('set-weekday-start');
+    const wkndStartEl = document.getElementById('set-weekend-start');
+    if (wkdayStartEl) wkdayStartEl.value = normalizeTimeStr(state.settings.weekdayStart, '18:00');
+    if (wkndStartEl) wkndStartEl.value = normalizeTimeStr(state.settings.weekendStart, '09:00');
     document.getElementById('set-intro-toggle').checked = Boolean(state.settings.introEnabled);
 
     const svc = getServiceMetrics();
@@ -2846,6 +2889,20 @@
         renderSettings();
       }
     });
+  }
+
+  function updateDefaultStartTime(field, val) {
+    if (field !== 'weekdayStart' && field !== 'weekendStart') return;
+    const fallback = field === 'weekendStart' ? '09:00' : '18:00';
+    const normalized = normalizeTimeStr(val, fallback);
+    state.settings[field] = normalized;
+    const wknd = isWeekendDate(state.today.date);
+    if ((wknd && field === 'weekendStart') || (!wknd && field === 'weekdayStart')) {
+      state.today.startTime = normalized;
+    }
+    saveState();
+    renderSettings();
+    showToast(`${field === 'weekendStart' ? '주말' : '주중'} 기본 시작 시각이 ${normalized}으로 저장되었습니다.`);
   }
 
   function onPreviewPct(val) {
@@ -3135,6 +3192,7 @@
     dismissFirstGuide,
     editTodayHours,
     onTodayHoursSlider,
+    setTodayStartTime,
     jumpToSchedules,
     setCondition,
     toggleActiveTheme,
@@ -3206,6 +3264,7 @@
     generateWeeklyReport,
     updateServiceDates,
     editDefaultHours,
+    updateDefaultStartTime,
     onPreviewPct,
     resetPreviewPct,
     toggleIntroSetting,
