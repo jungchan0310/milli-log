@@ -7,6 +7,7 @@
 (function (global) {
   'use strict';
 
+  const APP_VERSION = '2.3.1';
   const STORAGE_KEY = 'milli_log_state_v2';
 
   const INTRO_QUOTES = [
@@ -127,7 +128,7 @@
     const ym = getCurrentYM();
 
     return {
-      version: '2.3.1',
+      version: APP_VERSION,
       onboarded: false,
       firstRoutineGuideDone: false,
       settings: {
@@ -274,7 +275,7 @@
     const isAlreadyOnboarded = raw.onboarded !== undefined ? Boolean(raw.onboarded) : true;
 
     state = {
-      version: '2.3.1',
+      version: APP_VERSION,
       onboarded: isAlreadyOnboarded,
       firstRoutineGuideDone: raw.firstRoutineGuideDone !== undefined
         ? Boolean(raw.firstRoutineGuideDone)
@@ -2612,6 +2613,8 @@
   // SETTINGS & ONBOARDING & CONCEPT INTRO
   // =========================================================================
   function renderSettings() {
+    const verEl = document.getElementById('app-version-label');
+    if (verEl) verEl.textContent = `v${APP_VERSION}`;
     document.getElementById('set-start-date').value = state.settings.startDate;
     document.getElementById('set-end-date').value = state.settings.endDate;
     document.getElementById('set-weekday-hours').textContent = Number(state.settings.weekdayHours).toFixed(1);
