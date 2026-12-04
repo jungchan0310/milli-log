@@ -1,5 +1,5 @@
 /* ============================================================================
- * Milli-Log v2.2 — skyCanvas.js
+ * Milli-Log v2.3 — skyCanvas.js
  * Night-to-Dawn Sky Canvas with 5 Interactive Constellation Symbols,
  * Horizon Star-Flower Bloom, Night-Sky Peek Mode & Gold-Foil Chart Transition.
  * ============================================================================ */

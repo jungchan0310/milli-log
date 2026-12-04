@@ -1,5 +1,5 @@
 /* ============================================================================
- * Milli-Log v2.2 — api/ai.js
+ * Milli-Log v2.3 — api/ai.js
  * Vercel Serverless Gemini Proxy with Auto Model Discovery,
  * Fast Latency Budget Fallback & Aligned Military Security Filter.
  * ============================================================================ */
@@ -141,7 +141,7 @@ module.exports = async function handler(req, res) {
   const expectJson = Boolean(body?.expectJson);
   const temperature = typeof body?.temperature === 'number'
     ? Math.max(0, Math.min(1.2, body.temperature))
-    : 0.6;
+    : 0.55;
 
   if (!prompt || prompt.length > 3500) {
     return res.status(400).json({ error: 'INVALID_PROMPT' });

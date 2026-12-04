@@ -1,12 +1,21 @@
 /* ============================================================================
- * Milli-Log v2.2 — app.js
- * Clean Commercial-Grade State Management, First-Time Onboarding,
- * 5 Theme Renderers, Auto-Savings Sync Engine & Native Bottom-Sheet Modals.
+ * Milli-Log v2.3 — app.js
+ * Commercial-Grade State Management, Concept Intro, AI Routine Feedback &
+ * Preference Learning, Book Rating & Review, 5 Themes & Auto-Savings Engine.
  * ============================================================================ */
 (function (global) {
   'use strict';
 
   const STORAGE_KEY = 'milli_log_state_v2';
+
+  const INTRO_QUOTES = [
+    { en: 'Same road, different stride.', ko: '같은 길이라도, 다른 발걸음으로.' },
+    { en: 'Your shining days shall gather into a Milky Way.', ko: '너의 반짝이는 하루가 모여 은하수가 되리라.' },
+    { en: 'Every step in the dark brings you closer to the dawn.', ko: '어둠 속의 모든 걸음이 너를 여명으로 이끈다.' },
+    { en: 'Per aspera ad astra.', ko: '고난을 넘어 별을 향해.' },
+    { en: 'Nulla dies sine linea.', ko: '단 하루도 기록 없이 흘려보내지 마라.' },
+    { en: 'Non quam diu, sed quam bene.', ko: '얼마나 오래가 아니라, 얼마나 잘.' }
+  ];
 
   const THEME_META = {
     fitness:   { label: '체력',      short: '체력' },
@@ -101,15 +110,16 @@
     const ym = getCurrentYM();
 
     return {
-      version: '2.2',
+      version: '2.3',
       onboarded: false,
       settings: {
         startDate: toISO(start),
         endDate: toISO(end),
         weekdayHours: 2.5,
         weekendHours: 5.0,
-        introEnabled: false
+        introEnabled: true
       },
+      aiPreferences: [],
       today: {
         date: getTodayStr(),
         hours: isWeekendDate() ? 5.0 : 2.5,
@@ -206,16 +216,30 @@
       ? Math.max(0, Number(rfin.baseBalance) || 0)
       : Math.max(0, Math.round((rawCurrent - migratedRecSum) * 10) / 10);
 
+    const migratedBooks = Array.isArray(raw.reading?.books)
+      ? raw.reading.books.map(b => ({
+          id: b.id || uid('bk'),
+          title: b.title || '',
+          author: b.author || '',
+          currentPage: Number(b.currentPage || 0),
+          totalPages: Math.max(1, Number(b.totalPages || 200)),
+          completed: Boolean(b.completed),
+          rating: Number(b.rating || 0),
+          review: b.review || ''
+        }))
+      : [];
+
     state = {
-      version: '2.2',
+      version: '2.3',
       onboarded: raw.onboarded !== undefined ? Boolean(raw.onboarded) : true,
       settings: {
         startDate: raw.settings?.startDate || def.settings.startDate,
         endDate: raw.settings?.endDate || def.settings.endDate,
         weekdayHours: Number(raw.settings?.weekdayHours ?? def.settings.weekdayHours),
         weekendHours: Number(raw.settings?.weekendHours ?? def.settings.weekendHours),
-        introEnabled: Boolean(raw.settings?.introEnabled ?? false)
+        introEnabled: raw.settings?.introEnabled !== undefined ? Boolean(raw.settings.introEnabled) : true
       },
+      aiPreferences: Array.isArray(raw.aiPreferences) ? raw.aiPreferences.slice(-8) : [],
       today: {
         date: raw.today?.date || getTodayStr(),
         hours: Number(raw.today?.hours ?? def.today.hours),
@@ -238,7 +262,7 @@
         history: Array.isArray(raw.fitness?.history) ? raw.fitness.history : []
       },
       reading: {
-        books: Array.isArray(raw.reading?.books) ? raw.reading.books : []
+        books: migratedBooks
       },
       learning: {
         items: Array.isArray(raw.learning?.items) ? raw.learning.items : []
@@ -639,6 +663,9 @@
     });
   }
 
+  // =========================================================================
+  // HOME TAB & AI FEEDBACK RE-PLANNING
+  // =========================================================================
   function renderHome() {
     rolloverDayIfNeeded();
     document.getElementById('home-hours-display').textContent = Number(state.today.hours).toFixed(1);
@@ -731,10 +758,12 @@
     renderHome();
   }
 
-  async function generateRoutine() {
+  async function generateRoutine(feedbackNote = '') {
     const btn = document.getElementById('btn-ai-routine');
+    const fbBtn = document.getElementById('btn-ai-feedback');
     if (btn) btn.disabled = true;
-    showToast('일정을 구성하고 있습니다...');
+    if (fbBtn) fbBtn.disabled = true;
+    showToast(feedbackNote ? '요청사항을 반영해 다시 배분 중...' : '일정을 구성하고 있습니다...');
 
     const recentReflections = Object.entries(state.logs)
       .filter(([, v]) => v && v.reflection)
@@ -749,17 +778,96 @@
         activeThemes: state.today.activeThemes,
         state,
         isWeekend: isWeekendDate(state.today.date),
-        recentReflections
+        recentReflections,
+        currentBlocks: state.today.blocks || [],
+        feedbackNote,
+        savedPreferences: state.aiPreferences || []
       });
       state.today.coachNote = res.coachNote;
       state.today.blocks = res.blocks;
       archiveTodayToLogs(state.today.date);
       saveState();
       renderHome();
-      showToast(res.source === 'gemini' ? 'AI 맞춤 루틴이 배분되었습니다.' : '기본 루틴이 배분되었습니다.');
+      showToast(feedbackNote ? '요청을 반영해 일정을 수정했습니다.' : (res.source === 'gemini' ? 'AI 루틴이 배분되었습니다.' : '기본 루틴이 배분되었습니다.'));
     } finally {
       if (btn) btn.disabled = false;
+      if (fbBtn) fbBtn.disabled = false;
     }
+  }
+
+  function openRoutineFeedbackModal() {
+    const prefs = state.aiPreferences || [];
+    const prefListHtml = prefs.length
+      ? `<div style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+           <div class="row-between" style="margin-bottom:6px;">
+             <span class="text-xs">저장된 내 성향 메모 (${prefs.length}건)</span>
+             <button type="button" class="btn btn-xs" onclick="ML.clearAiPreferences()">초기화</button>
+           </div>
+           <div class="text-xs" style="line-height:1.5; color:var(--text-muted);">
+             ${prefs.map(p => `• ${escHtml(p)}`).join('<br>')}
+           </div>
+         </div>`
+      : '';
+
+    openEditModal('AI 배분 조정 요청', `
+      <p class="text-xs" style="margin:0 0 10px; line-height:1.5;">
+        시간이나 분량이 어색할 때 구체적으로 적어주세요. 현재 일정을 즉시 수정하고, 체크 시 다음 배분에도 계속 반영합니다.
+      </p>
+      <div class="pill-row" style="margin-bottom:10px;">
+        <button type="button" class="pill" onclick="ML.fillFeedbackPreset('독서는 30분당 20페이지 기준으로 잡아줘')">독서 속도 조정</button>
+        <button type="button" class="pill" onclick="ML.fillFeedbackPreset('운동 비중을 더 늘려줘')">운동 비중 확대</button>
+        <button type="button" class="pill" onclick="ML.fillFeedbackPreset('블록을 30분 단위로 짧게 쪼개줘')">30분 단위 분할</button>
+      </div>
+      <div class="form-field">
+        <textarea id="ai-fb-text" class="textarea" placeholder="예: 책 20페이지는 30분이면 충분하니 30분으로 줄이고 남는 시간에 학습을 넣어줘"></textarea>
+      </div>
+      <label class="row-gap" style="font-size:12px; color:var(--text-sub); cursor:pointer;">
+        <input id="ai-fb-remember" type="checkbox" checked style="accent-color:var(--accent);" />
+        <span>다음 배분에도 이 기준 기억하기</span>
+      </label>
+      ${prefListHtml}
+      <div class="modal-actions">
+        <button type="button" class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
+        <button type="button" class="btn btn-primary btn-full" onclick="ML.submitRoutineFeedback()">반영해 다시 배분</button>
+      </div>
+    `);
+  }
+
+  function fillFeedbackPreset(text) {
+    const el = document.getElementById('ai-fb-text');
+    if (el) {
+      el.value = text;
+      el.focus();
+    }
+  }
+
+  function submitRoutineFeedback() {
+    const raw = (document.getElementById('ai-fb-text')?.value || '').trim();
+    const remember = Boolean(document.getElementById('ai-fb-remember')?.checked);
+    if (!raw) {
+      showToast('조정 요청 내용을 입력해 주세요.');
+      return;
+    }
+    if (!assertSafeText(raw, '조정 요청')) return;
+
+    if (remember) {
+      if (!Array.isArray(state.aiPreferences)) state.aiPreferences = [];
+      if (!state.aiPreferences.includes(raw)) {
+        state.aiPreferences.push(raw);
+        if (state.aiPreferences.length > 8) state.aiPreferences.shift();
+      }
+      saveState();
+    }
+
+    closeEditModal();
+    generateRoutine(raw);
+  }
+
+  function clearAiPreferences() {
+    state.aiPreferences = [];
+    saveState();
+    closeEditModal();
+    showToast('저장된 AI 성향 메모를 초기화했습니다.');
   }
 
   function toggleBlockDone(id) {
@@ -854,6 +962,9 @@
     syncSkyAndHeader(false);
   }
 
+  // =========================================================================
+  // THEMES TAB RENDER
+  // =========================================================================
   function renderThemes() {
     const prog = getThemeProgress();
     const container = document.getElementById('themes-container');
@@ -949,6 +1060,17 @@
     `;
   }
 
+  function renderStarRating(rating) {
+    const r = Math.max(0, Math.min(5, Number(rating) || 0));
+    let stars = '';
+    for (let i = 1; i <= 5; i++) {
+      if (r >= i) stars += '<span>★</span>';
+      else if (r >= i - 0.5) stars += '<span style="opacity:0.78;">★</span>';
+      else stars += '<span class="star-dim">★</span>';
+    }
+    return `<span class="star-bar">${stars}<span class="text-xs num" style="margin-left:3px; color:${r > 0 ? 'var(--accent)' : 'var(--text-muted)'};">${r > 0 ? r.toFixed(1) : '평가'}</span></span>`;
+  }
+
   function renderReadingCard(pct) {
     const books = state.reading.books || [];
     return `
@@ -981,7 +1103,13 @@
                   <button type="button" class="step-btn" onclick="ML.stepBookPage('${bid}', 10)">+</button>
                 </div>
               </div>
-              <div class="bar-track"><div class="bar-fill" style="width:${bp}%;"></div></div>
+              <div class="bar-track" style="margin-bottom:8px;"><div class="bar-fill" style="width:${bp}%;"></div></div>
+
+              <div class="row-between">
+                <div onclick="ML.cycleBookRating('${bid}')">${renderStarRating(b.rating)}</div>
+                <button type="button" class="btn btn-xs" onclick="ML.openBookReviewModal('${bid}')">${b.review ? '서평 수정' : '+ 한 줄 서평'}</button>
+              </div>
+              ${b.review ? `<div class="book-review-box">“${escHtml(b.review)}”</div>` : ''}
             </div>
           `;
         }).join('') : '<div class="empty-msg">등록된 도서가 없습니다.</div>'}
@@ -1222,6 +1350,9 @@
     `;
   }
 
+  // =========================================================================
+  // THEME ACTIONS
+  // =========================================================================
   function setFitnessMode(mode) {
     state.fitness.mode = mode;
     saveState();
@@ -1302,6 +1433,7 @@
     showToast('현재 체력 기록이 저장되었습니다.');
   }
 
+  // Reading
   function openBookModal() {
     openEditModal('도서 추가', `
       <div class="form-field">
@@ -1339,7 +1471,9 @@
       author,
       currentPage: 0,
       totalPages,
-      completed: false
+      completed: false,
+      rating: 0,
+      review: ''
     });
     saveState();
     closeEditModal();
@@ -1383,12 +1517,59 @@
     renderThemes();
   }
 
+  function cycleBookRating(id) {
+    const b = state.reading.books.find(x => sameId(x.id, id));
+    if (!b) return;
+    const cur = Number(b.rating || 0);
+    b.rating = cur >= 5 ? 0 : Math.round((cur + 0.5) * 10) / 10;
+    saveState();
+    renderThemes();
+  }
+
+  function openBookReviewModal(id) {
+    const b = state.reading.books.find(x => sameId(x.id, id));
+    if (!b) return;
+    const ratingOpts = [0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0];
+    openEditModal(`『${b.title}』 평가 및 서평`, `
+      <div class="form-field">
+        <label class="form-label">별점</label>
+        <select id="bkr-rating" class="select">
+          ${ratingOpts.map(v => `<option value="${v}" ${Number(b.rating || 0) === v ? 'selected' : ''}>${v === 0 ? '미평가' : `${v.toFixed(1)}점`}</option>`).join('')}
+        </select>
+      </div>
+      <div class="form-field">
+        <label class="form-label">한 줄 서평</label>
+        <textarea id="bkr-review" class="textarea" placeholder="인상 깊었던 문장이나 느낀 점을 남겨보세요.">${escHtml(b.review || '')}</textarea>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-full" onclick="ML.closeEditModal()">취소</button>
+        <button type="button" class="btn btn-primary btn-full" onclick="ML.submitBookReview('${escHtml(id)}')">저장</button>
+      </div>
+    `);
+  }
+
+  function submitBookReview(id) {
+    const b = state.reading.books.find(x => sameId(x.id, id));
+    if (!b) return;
+    const rating = Number(document.getElementById('bkr-rating').value) || 0;
+    const review = document.getElementById('bkr-review').value.trim();
+    if (!assertSafeText(review, '한 줄 서평')) return;
+
+    b.rating = rating;
+    b.review = review;
+    saveState();
+    closeEditModal();
+    renderThemes();
+    showToast('도서 평가가 저장되었습니다.');
+  }
+
   function deleteBook(id) {
     state.reading.books = state.reading.books.filter(x => !sameId(x.id, id));
     saveState();
     renderThemes();
   }
 
+  // Learning
   function openLearningModal() {
     openEditModal('학습·자격증 목표 추가', `
       <div class="form-field">
@@ -1469,6 +1650,7 @@
     renderThemes();
   }
 
+  // Finance
   function editFinanceMain(field) {
     const isCur = field === 'currentAmount';
     openNumModal({
@@ -1610,6 +1792,7 @@
     renderThemes();
   }
 
+  // Discharge
   function openGoalModal() {
     openEditModal('전역 준비 목표 추가', `
       <div class="form-field">
@@ -1688,6 +1871,9 @@
     renderThemes();
   }
 
+  // =========================================================================
+  // CALENDAR & WEEKLY REPORT
+  // =========================================================================
   function getWeeklyStats() {
     const now = new Date();
     let weekMinutes = 0;
@@ -1806,6 +1992,9 @@
     }
   }
 
+  // =========================================================================
+  // SETTINGS & ONBOARDING & CONCEPT INTRO
+  // =========================================================================
   function renderSettings() {
     document.getElementById('set-start-date').value = state.settings.startDate;
     document.getElementById('set-end-date').value = state.settings.endDate;
@@ -1967,27 +2156,44 @@
     state.onboarded = true;
     saveState();
     document.getElementById('onboarding-backdrop').classList.remove('open');
-    syncSkyAndHeader(true);
+    showIntro(true);
     renderHome();
   }
 
-  function showIntroIfEnabled() {
-    if (!state.settings.introEnabled) {
+  function pickIntroQuote() {
+    const count = Number(localStorage.getItem('ml_intro_count') || 0);
+    localStorage.setItem('ml_intro_count', String(count + 1));
+    if (count === 0) return INTRO_QUOTES[0];
+    if (count === 1) return INTRO_QUOTES[1];
+    return INTRO_QUOTES[Math.floor(Math.random() * INTRO_QUOTES.length)];
+  }
+
+  function showIntro(force = false) {
+    if (!force && !state.settings.introEnabled) {
       syncSkyAndHeader(true);
       return;
     }
-    if (sessionStorage.getItem('ml_intro_shown')) {
+    if (!force && sessionStorage.getItem('ml_intro_shown')) {
       syncSkyAndHeader(false);
       return;
     }
     sessionStorage.setItem('ml_intro_shown', '1');
+
+    const q = pickIntroQuote();
     const svc = getServiceMetrics();
+    document.getElementById('intro-quote-en').textContent = q.en;
+    document.getElementById('intro-quote-ko').textContent = q.ko;
     document.getElementById('intro-dday').textContent = `D-${svc.remainDays}`;
     document.getElementById('intro-sub').textContent = `복무율 ${svc.realPct.toFixed(1)}%`;
 
     const overlay = document.getElementById('intro-overlay');
     overlay.classList.add('open');
-    introTimer = setTimeout(skipIntro, 1150);
+    clearTimeout(introTimer);
+    introTimer = setTimeout(skipIntro, 2100);
+  }
+
+  function previewIntro() {
+    showIntro(true);
   }
 
   function skipIntro() {
@@ -1999,7 +2205,7 @@
       overlay.classList.remove('open');
       overlay.style.opacity = '1';
       syncSkyAndHeader(true);
-    }, 220);
+    }, 320);
   }
 
   function openNumModal({ title, desc = '', value, unit = '', min = 0, max = 999999, integer = false, onConfirm }) {
@@ -2062,7 +2268,7 @@
 
     const showedOnboarding = openOnboardingIfNeeded();
     if (!showedOnboarding) {
-      showIntroIfEnabled();
+      showIntro(false);
     }
 
     if (global.MilliAI && global.MilliAI.probeServerStatus) {
@@ -2081,11 +2287,16 @@
     jumpToTheme,
     toggleNightPeek,
     skipIntro,
+    previewIntro,
     completeOnboarding,
     editTodayHours,
     setCondition,
     toggleActiveTheme,
     generateRoutine,
+    openRoutineFeedbackModal,
+    fillFeedbackPreset,
+    submitRoutineFeedback,
+    clearAiPreferences,
     toggleBlockDone,
     deleteBlock,
     openAddBlockModal,
@@ -2103,6 +2314,9 @@
     stepBookPage,
     editBookPage,
     toggleBookDone,
+    cycleBookRating,
+    openBookReviewModal,
+    submitBookReview,
     deleteBook,
     openLearningModal,
     submitLearning,

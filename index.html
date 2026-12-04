@@ -635,6 +635,33 @@
       display: block;
     }
 
+    /* Book Rating & Review */
+    .star-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      color: var(--accent);
+      font-size: 13px;
+      letter-spacing: 1px;
+    }
+
+    .star-bar .star-dim {
+      color: var(--text-muted);
+      opacity: 0.45;
+    }
+
+    .book-review-box {
+      margin-top: 8px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.45;
+    }
+
     /* Fitness Grades */
     .grade-badge {
       display: inline-block;
@@ -890,23 +917,106 @@
       margin-top: 14px;
     }
 
-    /* Minimal Optional Intro Overlay */
+    /* Concept Intro Splash (Calligraphy M + Night-to-Dawn Gradient + Quote) */
     .intro-overlay {
       position: fixed;
       inset: 0;
-      background: #060913;
+      background: linear-gradient(180deg, #060913 0%, #0E172A 62%, #242130 88%, #3B2B2C 100%);
       display: none;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      padding: 24px;
       z-index: 100;
-      transition: opacity 0.22s ease;
+      transition: opacity 0.35s ease;
       cursor: pointer;
+      overflow: hidden;
     }
 
     .intro-overlay.open {
       display: flex;
+    }
+
+    .intro-stars {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        radial-gradient(1.2px 1.2px at 22% 24%, rgba(255,255,255,0.65), transparent),
+        radial-gradient(1px 1px at 74% 19%, rgba(255,255,255,0.5), transparent),
+        radial-gradient(1.5px 1.5px at 64% 34%, rgba(229,193,112,0.7), transparent),
+        radial-gradient(1px 1px at 34% 38%, rgba(255,255,255,0.45), transparent),
+        radial-gradient(1.2px 1.2px at 81% 42%, rgba(255,255,255,0.4), transparent),
+        radial-gradient(1px 1px at 18% 46%, rgba(229,193,112,0.5), transparent);
+    }
+
+    .intro-emblem {
+      width: 84px;
+      height: 84px;
+      margin-bottom: 18px;
+      opacity: 0;
+      transform: translateY(6px);
+      animation: introFadeUp 0.65s ease forwards;
+    }
+
+    .intro-m-path {
+      stroke-dasharray: 260;
+      stroke-dashoffset: 260;
+      animation: drawCalliM 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
+    }
+
+    .intro-quote-en {
+      font-family: Georgia, "Times New Roman", serif;
+      font-style: italic;
+      font-size: 16px;
+      color: var(--text-main);
+      text-align: center;
+      letter-spacing: 0.01em;
+      margin-bottom: 6px;
+      opacity: 0;
+      animation: introFadeUp 0.6s ease 0.3s forwards;
+    }
+
+    .intro-quote-ko {
+      font-size: 12px;
+      color: var(--text-sub);
+      text-align: center;
+      margin-bottom: 22px;
+      opacity: 0;
+      animation: introFadeUp 0.6s ease 0.45s forwards;
+    }
+
+    .intro-dday-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(11, 13, 17, 0.55);
+      border: 1px solid rgba(229, 193, 112, 0.28);
+      font-size: 12px;
+      color: var(--accent);
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      animation: introFadeUp 0.5s ease 0.55s forwards;
+    }
+
+    .intro-skip-hint {
+      position: absolute;
+      bottom: calc(26px + env(safe-area-inset-bottom));
+      font-size: 11px;
+      color: rgba(156, 163, 175, 0.55);
+    }
+
+    @keyframes drawCalliM {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes introFadeUp {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     /* Toast */
@@ -939,10 +1049,29 @@
 <body>
   <div id="toast" role="status" aria-live="polite"></div>
 
-  <!-- Optional Minimal Splash (Off by default) -->
+  <!-- Concept Intro Splash (Calligraphy M + Night-to-Dawn + Signature Quote) -->
   <div id="intro-overlay" class="intro-overlay" onclick="ML.skipIntro()">
-    <div id="intro-dday" class="num" style="font-size:32px; font-weight:700; color:var(--text-main);">D-0</div>
-    <div id="intro-sub" class="text-xs num" style="color:var(--accent);">복무율 0.0%</div>
+    <div class="intro-stars"></div>
+    <svg class="intro-emblem" viewBox="0 0 100 100" fill="none">
+      <defs>
+        <linearGradient id="mDawnGrad" x1="18" y1="72" x2="82" y2="28" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#9CA3AF" />
+          <stop offset="55%" stop-color="#E5C170" />
+          <stop offset="100%" stop-color="#F6DF9B" />
+        </linearGradient>
+      </defs>
+      <circle cx="21" cy="69" r="2" fill="#E5C170" opacity="0.85" />
+      <path class="intro-m-path" d="M21 69 C26 46, 33 27, 38 27 C42 27, 45 54, 49 54 C54 54, 62 25, 68 25 C73 25, 73 64, 79 68" stroke="url(#mDawnGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+      <circle cx="80" cy="68" r="2.6" fill="#FBBF24" />
+    </svg>
+    <div id="intro-quote-en" class="intro-quote-en">Same road, different stride.</div>
+    <div id="intro-quote-ko" class="intro-quote-ko">같은 길이라도, 다른 발걸음으로.</div>
+    <div class="intro-dday-pill">
+      <strong id="intro-dday">D-0</strong>
+      <span>·</span>
+      <span id="intro-sub">복무율 0.0%</span>
+    </div>
+    <div class="intro-skip-hint">화면을 터치하면 바로 시작합니다</div>
   </div>
 
   <div class="app-shell">
@@ -1003,6 +1132,10 @@
             <svg class="icon" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
             타임블록
           </h2>
+          <button id="btn-ai-feedback" type="button" class="btn btn-xs btn-gold" onclick="ML.openRoutineFeedbackModal()">
+            <svg class="icon" style="width:12px;height:12px;" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            조정 요청
+          </button>
         </div>
         <div id="ai-coach-note" class="coach-note"></div>
         <div id="timeblock-list"></div>
@@ -1102,11 +1235,17 @@
         </div>
 
         <div class="row-between" style="margin-top:10px;">
-          <span style="font-size:13px;">시작 시 D-Day 화면 표시</span>
-          <label class="switch">
-            <input id="set-intro-toggle" type="checkbox" onchange="ML.toggleIntroSetting(this.checked)" />
-            <span class="switch-slider"></span>
-          </label>
+          <div>
+            <div style="font-size:13px;">시작 인트로 연출</div>
+            <div class="text-xs">세션당 1회 재생 · 터치 시 즉시 스킵</div>
+          </div>
+          <div class="row-gap">
+            <button type="button" class="btn btn-xs" onclick="ML.previewIntro()">미리보기</button>
+            <label class="switch">
+              <input id="set-intro-toggle" type="checkbox" checked onchange="ML.toggleIntroSetting(this.checked)" />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
         </div>
       </div>
 

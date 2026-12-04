@@ -1,7 +1,7 @@
 /* ============================================================================
- * Milli-Log v2.2 — aiService.js
+ * Milli-Log v2.3 — aiService.js
  * Priority: 1) Personal API Key (localStorage) -> 2) Shared /api/ai -> 3) Local Rule
- * Refined Military Security Filter & Grounded Assistant Tone (No Cliché Copy).
+ * Supports User Feedback Re-planning, Persistent Pacing Preferences & Security Filter.
  * ============================================================================ */
 (function (global) {
   'use strict';
@@ -105,7 +105,7 @@
     return serverAiEnabled;
   }
 
-  async function callViaServer(prompt, { expectJson = false, temperature = 0.6 } = {}) {
+  async function callViaServer(prompt, { expectJson = false, temperature = 0.55 } = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 16000);
     try {
@@ -131,7 +131,7 @@
     }
   }
 
-  async function callDirectGemini(prompt, { expectJson = false, temperature = 0.6 } = {}) {
+  async function callDirectGemini(prompt, { expectJson = false, temperature = 0.55 } = {}) {
     const apiKey = getApiKey();
     if (!apiKey) throw new Error('NO_API_KEY');
 
@@ -221,11 +221,11 @@
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
-  function buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend }) {
+  function buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend, feedbackNote = '' }) {
     const totalMins = Math.max(30, Math.round(hours * 60));
     const themes = activeThemes.length > 0 ? activeThemes : ['fitness', 'reading'];
     const startH = isWeekend ? 13 : 18;
-    const maxBlock = condition === 'high' ? 60 : condition === 'mid' ? 45 : 30;
+    const maxBlock = condition === 'high' ? 50 : condition === 'mid' ? 40 : 30;
     const breakMin = condition === 'low' ? 15 : 10;
 
     const currentBook = (state.reading.books || []).find(b => !b.completed) || (state.reading.books || [])[0];
@@ -233,20 +233,24 @@
     const firstGoal = (state.discharge.goals || []).find(g => (g.milestones || []).some(m => !m.done)) || (state.discharge.goals || [])[0];
     const nextMilestone = firstGoal ? (firstGoal.milestones || []).find(m => !m.done) : null;
 
-    const templateMap = {
-      fitness: condition === 'low'
-        ? '스트레칭 및 코어 20분'
-        : (state.fitness.mode === 'big3' ? '웨이트 트레이닝 (3대 종목)' : '팔굽·윗몸·3km 러닝'),
-      reading: currentBook
-        ? `『${currentBook.title}』 독서`
-        : '독서 및 핵심 내용 메모',
-      learning: currentLearn
-        ? `${currentLearn.title} (${Math.min(currentLearn.total, currentLearn.current + 1)}${currentLearn.unit} 목표)`
-        : '자격증·강의 진도 학습',
-      finance: '월 저축 현황 및 지출 점검',
-      discharge: nextMilestone
-        ? `[${firstGoal.title}] ${nextMilestone.text}`
-        : '전역 준비 마일스톤 점검'
+    const getTitleForMins = (themeKey, mins) => {
+      if (themeKey === 'fitness') {
+        if (condition === 'low') return `스트레칭 및 코어 ${mins}분`;
+        return state.fitness.mode === 'big3' ? `웨이트 트레이닝 ${mins}분` : `팔굽·윗몸·러닝 ${mins}분`;
+      }
+      if (themeKey === 'reading') {
+        const estPages = Math.max(10, Math.round((mins / 30) * 18));
+        return currentBook ? `『${currentBook.title}』 ${estPages}쪽 독서` : `독서 ${estPages}쪽 및 핵심 메모`;
+      }
+      if (themeKey === 'learning') {
+        return currentLearn
+          ? `${currentLearn.title} (${Math.min(currentLearn.total, currentLearn.current + 1)}${currentLearn.unit} 목표)`
+          : '자격증·강의 진도 학습';
+      }
+      if (themeKey === 'finance') {
+        return '월 저축 현황 및 지출 점검';
+      }
+      return nextMilestone ? `[${firstGoal.title}] ${nextMilestone.text}` : '전역 준비 마일스톤 점검';
     };
 
     const blocks = [];
@@ -261,7 +265,7 @@
       blocks.push({
         id: 'tb_' + Date.now() + '_' + idx,
         theme: themeKey,
-        title: templateMap[themeKey] || '개인정비 집중 항목',
+        title: getTitleForMins(themeKey, alloc),
         minutes: alloc,
         timeLabel,
         done: false
@@ -275,13 +279,25 @@
     const condLabel = condition === 'high' ? '컨디션 좋음 기준으로 밀도 있게' : condition === 'mid' ? '보통 페이스 기준으로' : '피로도를 고려해 가볍게';
     return {
       source: 'rule',
-      coachNote: `${condLabel} ${hours}시간 일정을 배분했습니다.`,
+      coachNote: feedbackNote
+        ? `요청사항을 반영해 ${hours}시간 일정을 다시 배분했습니다.`
+        : `${condLabel} ${hours}시간 일정을 배분했습니다.`,
       blocks
     };
   }
 
-  async function generateSmartRoutine({ hours, condition, activeThemes, state, isWeekend, recentReflections }) {
-    const fallback = () => buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend });
+  async function generateSmartRoutine({
+    hours,
+    condition,
+    activeThemes,
+    state,
+    isWeekend,
+    recentReflections,
+    currentBlocks = [],
+    feedbackNote = '',
+    savedPreferences = []
+  }) {
+    const fallback = () => buildRuleBasedRoutine({ hours, condition, activeThemes, state, isWeekend, feedbackNote });
     if (!hasPersonalKey() && !serverChecked) {
       await probeServerStatus();
     }
@@ -297,6 +313,13 @@
       .filter(r => r.text.length > 0)
       .slice(0, 4);
 
+    const cleanPrefs = (savedPreferences || [])
+      .map(p => sanitizeText(p))
+      .filter(Boolean)
+      .slice(-5);
+
+    const cleanFeedback = sanitizeText(feedbackNote);
+
     const themeNames = {
       fitness: '체력',
       reading: '독서',
@@ -309,9 +332,18 @@
     const startH = isWeekend ? 13 : 18;
     const totalMins = Math.round(hours * 60);
 
-    const prompt = `당신은 담백하고 실용적인 개인 일정·성장 비서입니다.
-사용자의 오늘 가용 시간, 컨디션, 진행 중인 목표, 최근 기록을 바탕으로 실행 가능한 개인정비 타임블록을 JSON으로 작성하세요.
+    const existingPlanText = Array.isArray(currentBlocks) && currentBlocks.length > 0
+      ? currentBlocks.map(b => `- [${themeNames[b.theme] || b.theme}] ${sanitizeText(b.title)} (${b.minutes}분)`).join('\n')
+      : '없음';
+
+    const prompt = `당신은 담백하고 현실적인 개인 일정·성장 비서입니다.
+사용자의 오늘 가용 시간, 컨디션, 목표, 그리고 사용자 피드백을 바탕으로 실행 가능한 개인정비 타임블록을 JSON으로 작성하세요.
 감성적 비유, 별빛·행군 같은 수식어, 과장된 칭찬은 절대 사용하지 마세요.
+
+[현실적 분량·시간 산정 기준]
+- 독서: 성인 평균 독서 속도(30분당 15~20쪽, 1시간당 35~40쪽)에 맞춰 현실적인 분량과 시간을 배정하세요. 20쪽에 60분처럼 과도하게 느리게 잡지 마세요.
+- 재테크 점검: 단순 자산·지출 점검은 15~25분이면 충분합니다.
+- 체력·학습: 가용 시간 내에서 집중력이 유지되는 30~60분 단위로 배분하세요.
 
 [조건]
 - 오늘 가용 시간: 총 ${totalMins}분 (${isWeekend ? '주말' : '주중'}, 시작 기준 ${String(startH).padStart(2, '0')}:00)
@@ -321,22 +353,30 @@
 - 현재 학습: ${safeLearn ? sanitizeText(safeLearn.title) + ` (${safeLearn.current}/${safeLearn.total}${sanitizeText(safeLearn.unit)})` : '없음'}
 - 전역 준비 다음 단계: ${safeMilestone ? sanitizeText(safeGoal.title) + ' - ' + sanitizeText(safeMilestone.text) : '없음'}
 - 최근 한 줄 기록: ${cleanReflections.length ? cleanReflections.map(r => `[${r.date}] ${r.text}`).join(' / ') : '없음'}
+- 누적된 사용자 시간·분량 성향: ${cleanPrefs.length ? cleanPrefs.join(' / ') : '없음'}
+${cleanFeedback ? `
+[기존 배분안]
+${existingPlanText}
+
+[사용자 수정 피드백 — 최우선 반영]
+"${cleanFeedback}"
+위 피드백에서 지적한 시간·분량·항목 구성을 정확히 수정하여 새 타임블록을 작성하세요.` : ''}
 
 [출력 JSON 형식]
 {
-  "coachNote": "오늘 배분 기준을 설명하는 담백한 한 문장 (45자 이내)",
+  "coachNote": "배분 또는 수정 반영 기준을 설명하는 담백한 한 문장 (48자 이내)",
   "blocks": [
     {
       "theme": "fitness|reading|learning|finance|discharge 중 선택된 키만 사용",
-      "title": "구체적인 실행 항목명 (24자 이내)",
-      "minutes": 40
+      "title": "구체적인 실행 항목명과 분량 (26자 이내)",
+      "minutes": 30
     }
   ]
 }
-규칙: blocks는 2~4개, minutes 총합은 ${totalMins}분 이하로 맞추세요.`;
+규칙: blocks는 2~5개, minutes 총합은 ${totalMins}분 이하로 맞추세요.`;
 
     try {
-      const res = await callGemini(prompt, { expectJson: true, temperature: 0.55 });
+      const res = await callGemini(prompt, { expectJson: true, temperature: 0.5 });
       const cleanedJson = res.text.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
       const parsed = JSON.parse(cleanedJson);
       if (!parsed || !Array.isArray(parsed.blocks) || parsed.blocks.length === 0) {
@@ -367,7 +407,7 @@
         source: 'gemini',
         via: res.via,
         model: res.model,
-        coachNote: sanitizeText(parsed.coachNote) || '오늘 컨디션과 목표 진도에 맞춰 일정을 배분했습니다.',
+        coachNote: sanitizeText(parsed.coachNote) || (cleanFeedback ? '피드백을 반영해 일정을 다시 조정했습니다.' : '오늘 컨디션과 목표 진도에 맞춰 일정을 배분했습니다.'),
         blocks
       };
     } catch (err) {
