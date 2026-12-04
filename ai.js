@@ -1,5 +1,5 @@
 /* ============================================================================
- * Milli-Log v2.3 — api/ai.js
+ * Milli-Log v2.3.1 — api/ai.js
  * Vercel Serverless Gemini Proxy with Auto Model Discovery,
  * Fast Latency Budget Fallback & Aligned Military Security Filter.
  * ============================================================================ */

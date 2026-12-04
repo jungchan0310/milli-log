@@ -255,10 +255,42 @@
       border-radius: 11px;
       padding: 11px 12px;
       margin-bottom: 9px;
+      transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
     }
 
     .sub-card:last-child {
       margin-bottom: 0;
+    }
+
+    /* First-time Coach Banner */
+    .first-guide-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--text-main);
+      font-size: 12px;
+      line-height: 1.45;
+      margin-bottom: 10px;
+    }
+
+    .first-guide-banner strong {
+      color: var(--accent);
+    }
+
+    .ob-hint-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-sub);
+      line-height: 1.45;
     }
 
     /* Utility Rows */
@@ -400,8 +432,12 @@
       margin-bottom: 11px;
     }
 
+    .seg-tabs.seg-tabs-3 {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
     .seg-btn {
-      padding: 7px 8px;
+      padding: 7px 6px;
       border: none;
       border-radius: 7px;
       background: transparent;
@@ -635,7 +671,7 @@
       display: block;
     }
 
-    /* Book Rating & Review */
+    /* Book Rating, Review & Completed Collapse */
     .star-bar {
       display: inline-flex;
       align-items: center;
@@ -662,7 +698,27 @@
       line-height: 1.45;
     }
 
-    /* Fitness Grades */
+    .collapse-toggle {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      margin-top: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text-sub);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .collapse-body {
+      margin-top: 8px;
+    }
+
+    /* Fitness Grades & Growth Graph */
     .grade-badge {
       display: inline-block;
       padding: 1px 6px;
@@ -683,35 +739,89 @@
       color: var(--emerald);
     }
 
-    /* Finance Chart */
     .graph-scroll-wrap {
       overflow-x: auto;
-      padding: 8px 4px 4px;
+      -webkit-overflow-scrolling: touch;
+      padding: 10px 6px 6px;
       background: var(--bg);
       border-radius: 10px;
       border: 1px solid var(--border);
     }
 
-    .finance-bar-strip {
+    .graph-scroll-wrap::-webkit-scrollbar {
+      height: 4px;
+    }
+
+    .graph-scroll-wrap::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.3);
+      border-radius: 999px;
+    }
+
+    .finance-bar-strip, .fit-bar-strip {
       display: flex;
       align-items: flex-end;
-      gap: 12px;
-      min-height: 86px;
+      gap: 14px;
+      min-height: 92px;
       padding: 0 8px;
     }
 
-    .finance-bar-col {
+    .finance-bar-col, .fit-bar-col {
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 4px;
-      min-width: 34px;
+      min-width: 38px;
+      flex-shrink: 0;
     }
 
-    .finance-bar-pillar {
+    .finance-bar-pillar, .fit-bar-pillar {
       width: 14px;
       border-radius: 4px 4px 2px 2px;
       background: var(--accent);
+    }
+
+    /* Drag-to-Reorder Handles (Discharge Goals & Milestones) */
+    .drag-handle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 28px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .drag-handle:active, .drag-handle.pressing {
+      background: var(--accent-soft);
+      color: var(--accent);
+      cursor: grabbing;
+    }
+
+    .goal-card.dragging, .milestone-row.dragging {
+      border-color: var(--accent) !important;
+      background: rgba(229, 193, 112, 0.1) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      transform: scale(1.015);
+      position: relative;
+      z-index: 15;
+    }
+
+    .milestone-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 4px;
+      border-top: 1px solid var(--border);
+      border-radius: 6px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
     }
 
     /* Switch (Single Accent Tone) */
@@ -1120,6 +1230,11 @@
           <div id="home-theme-pills" class="pill-row"></div>
         </div>
 
+        <div id="home-first-guide" class="first-guide-banner" style="display:none;">
+          <span>선택한 테마로 오늘 저녁 시간표를 바로 짜볼까요? 아래 <strong>일정 자동 배분</strong>을 눌러보세요.</span>
+          <button type="button" class="btn btn-xs btn-ghost" style="color:var(--text-sub); font-size:15px; padding:2px 6px;" onclick="ML.dismissFirstGuide()" aria-label="안내 닫기">×</button>
+        </div>
+
         <div style="display:grid; grid-template-columns:1fr auto; gap:8px;">
           <button id="btn-ai-routine" type="button" class="btn btn-primary btn-full" onclick="ML.generateRoutine()">일정 자동 배분</button>
           <button type="button" class="btn" onclick="ML.openAddBlockModal()">+ 추가</button>
@@ -1350,17 +1465,24 @@
   <div id="onboarding-backdrop" class="modal-backdrop">
     <div class="modal-box">
       <div class="sheet-handle"></div>
-      <h3 class="modal-title">복무 일정 시작 설정</h3>
+      <h3 class="modal-title">밀리-로그 시작 설정</h3>
       <p class="text-xs" style="margin:0 0 14px; line-height:1.55;">
-        입대일과 전역일을 입력하면 복무율에 맞춰 상단 하늘과 D-Day가 바로 계산됩니다. 모든 기록은 내 기기에만 저장됩니다.
+        입대일·전역일을 입력하면 복무율에 따라 <strong style="color:var(--text-main);">밤하늘이 여명으로 밝아지고</strong>, 선택한 테마를 달성할 때마다 <strong style="color:var(--accent);">상단 별자리에 불이 켜집니다</strong>. 모든 기록은 내 기기에만 저장됩니다.
       </p>
-      <div class="form-field">
-        <label class="form-label">입대일</label>
-        <input id="ob-start-date" type="date" class="input" />
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+        <div class="form-field">
+          <label class="form-label">입대일</label>
+          <input id="ob-start-date" type="date" class="input" />
+        </div>
+        <div class="form-field">
+          <label class="form-label">전역일</label>
+          <input id="ob-end-date" type="date" class="input" />
+        </div>
       </div>
-      <div class="form-field">
-        <label class="form-label">전역일</label>
-        <input id="ob-end-date" type="date" class="input" />
+      <div class="form-field" style="margin-bottom:4px;">
+        <label class="form-label">집중할 관심 테마 선택</label>
+        <div id="ob-theme-pills" class="pill-row"></div>
+        <div id="ob-theme-hint" class="ob-hint-box">군 체력등급(팔굽·윗몸·3km), 3대 중량 및 자유 체력 목표·성장 추이 관리</div>
       </div>
       <div class="modal-actions">
         <button id="btn-ob-skip" type="button" class="btn btn-full" onclick="ML.completeOnboarding(true)">나중에 설정</button>
